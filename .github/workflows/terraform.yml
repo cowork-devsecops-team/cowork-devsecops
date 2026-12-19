@@ -1,4 +1,4 @@
-name: terraform
+﻿name: terraform
 
 on:
   pull_request:
@@ -17,9 +17,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: terraform fmt, init, validate
         run: |
-          docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.9 fmt -check -diff
-          docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.9 init -backend=false
-          docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.9 validate
+          docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.10 fmt -check -diff
+          docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.10 init -backend=false
+          docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.10 validate
 
   gate-securite:
     runs-on: ubuntu-latest

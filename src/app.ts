@@ -7,8 +7,10 @@ import { config } from "./config";
 import { healthRouter } from "./routes/health";
 import { createSpacesRouter } from "./routes/spaces";
 import { createBookingsRouter } from "./routes/bookings";
+import { createQrRouter } from "./routes/qr";
 import { InMemoryBookingsRepository, type BookingsRepository } from "./repositories/bookings";
 import { InMemorySpacesRepository } from "./repositories/spaces";
+import { InMemoryScanStore, type ScanStore } from "./services/qr";
 import { errorHandler, notFound } from "./middleware/errors";
 
 export interface AppDependencies {
@@ -17,12 +19,19 @@ export interface AppDependencies {
   bookings?: BookingsRepository;
   /** Rate limiter pour POST /bookings. Absent : défaut 10 req/min/IP actif. */
   bookingRateLimit?: RateLimitRequestHandler;
+  /** Anti-rejeu des QR : un même jti n'est accepté qu'une fois. */
+  scanStore?: ScanStore;
+  /** Middleware `requireManager` du rôle A (rôle gestionnaire). Absent : /qr/verify répond 403. */
+  requireManager?: RequestHandler;
+  /** Rate limiter pour POST /qr/verify. Absent : défaut 10 req/min/IP actif. */
+  qrVerifyRateLimit?: RateLimitRequestHandler;
 }
 
 export function createApp(deps: AppDependencies = {}) {
   const app = express();
   const bookings = deps.bookings ?? new InMemoryBookingsRepository();
   const spaces = new InMemorySpacesRepository();
+  const scanStore = deps.scanStore ?? new InMemoryScanStore();
   app.disable("x-powered-by");
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins }));
@@ -32,7 +41,7 @@ export function createApp(deps: AppDependencies = {}) {
   app.use("/health", healthRouter);
   app.use("/spaces", createSpacesRouter(spaces, bookings));
   app.use("/bookings", createBookingsRouter({ bookings, spaces, requireAuth: deps.requireAuth, rateLimit: deps.bookingRateLimit }));
-  // Route a ajouter : /qr (voir openapi.yaml). Brancher requireAuth de A ici aussi.
+  app.use("/qr", createQrRouter({ scanStore, requireAuth: deps.requireAuth, requireManager: deps.requireManager, rateLimit: deps.qrVerifyRateLimit }));
 
   app.use(notFound);
   app.use(errorHandler);

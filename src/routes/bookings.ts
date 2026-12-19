@@ -3,6 +3,8 @@ import { Router } from "express";
 import { z } from "zod";
 import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
 import { AppError } from "../middleware/errors";
+import { config } from "../config";
+import { signQr } from "../services/qr";
 import { InMemoryBookingsRepository, type BookingsRepository } from "../repositories/bookings";
 import { InMemorySpacesRepository, type SpacesRepository } from "../repositories/spaces";
 import { bookingParams, createBookingBody, emptyBookingsQuery } from "../schemas/bookings";
@@ -89,6 +91,28 @@ export function createBookingsRouter(options: {
       throw new AppError(404, "not_found", "Ressource introuvable");
     }
     res.json(booking);
+  });
+
+  router.get("/:bookingId/qr", requireAuth, async (req, res) => {
+    const userId = currentUserId(req);
+    const { bookingId } = bookingParams.parse(req.params);
+    const booking = await bookings.findById(bookingId);
+    // 404 identique pour inexistant et pour reservation d'un autre utilisateur.
+    if (!booking || booking.userId !== userId) {
+      throw new AppError(404, "not_found", "Ressource introuvable");
+    }
+    if (booking.status !== "paid") {
+      throw new AppError(402, "payment_required", "Paiement non confirme");
+    }
+    const token = signQr(
+      {
+        bid: booking.id,
+        nbf: Math.floor(Date.parse(booking.startsAt) / 1000),
+        exp: Math.floor(Date.parse(booking.endsAt) / 1000),
+      },
+      config.qrSigningKey,
+    );
+    res.json({ token, validFrom: booking.startsAt, validUntil: booking.endsAt });
   });
 
   return router;

@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import { InMemoryScanStore, signQr, verifyQr } from "../src/services/qr";
+import { verifyQrBody } from "../src/schemas/qr";
 
 const KEY = "test-only-key-test-only-key-test-only-key";
 const NOW = 1_800_000_000;
@@ -92,5 +93,31 @@ describe("QR signe", () => {
     // Rejeu de chacun bloque
     expect(await store.markUsed(r1.payload.jti)).toBe(false);
     expect(await store.markUsed(r2.payload.jti)).toBe(false);
+  });
+});
+
+describe("schema verifyQrBody — contrat strict de POST /qr/verify", () => {
+  it("accepte un body contenant uniquement un token non vide", () => {
+    expect(verifyQrBody.safeParse({ token: "abc.def" }).success).toBe(true);
+  });
+
+  it("refuse un body vide", () => {
+    expect(verifyQrBody.safeParse({}).success).toBe(false);
+  });
+
+  it("refuse un token vide", () => {
+    expect(verifyQrBody.safeParse({ token: "" }).success).toBe(false);
+  });
+
+  it("refuse un token absent", () => {
+    expect(verifyQrBody.safeParse({ autre: "x" }).success).toBe(false);
+  });
+
+  it("refuse un champ inconnu en plus du token", () => {
+    expect(verifyQrBody.safeParse({ token: "abc.def", foo: "bar" }).success).toBe(false);
+  });
+
+  it("refuse un token non-string", () => {
+    expect(verifyQrBody.safeParse({ token: 42 }).success).toBe(false);
   });
 });

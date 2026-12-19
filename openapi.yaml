@@ -233,13 +233,13 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/QrToken" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402":
           description: Paiement non confirme
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /qr/verify:
     post:
@@ -252,14 +252,16 @@ paths:
             schema:
               type: object
               required: [token]
+              additionalProperties: false
               properties:
-                token: { type: string }
+                token: { type: string, minLength: 1 }
       responses:
         "200":
           description: Resultat de la verification
           content:
             application/json:
               schema: { $ref: "#/components/schemas/QrVerification" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
 components:
@@ -387,12 +389,14 @@ components:
         status: { type: string, enum: [succeeded, failed] }
     QrToken:
       type: object
+      required: [token, validFrom, validUntil]
       properties:
         token: { type: string, description: Jeton signe (HMAC) a encoder en QR code }
         validFrom: { type: string, format: date-time }
         validUntil: { type: string, format: date-time }
     QrVerification:
       type: object
+      required: [valid]
       properties:
         valid: { type: boolean }
         reason:

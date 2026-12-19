@@ -2,6 +2,8 @@ import type { RequestHandler } from "express";
 import rateLimit, { MemoryStore } from "express-rate-limit";
 import request from "supertest";
 import { createApp } from "../src/app";
+import { config } from "../src/config";
+import { verifyQr } from "../src/services/qr";
 import { InMemoryBookingsRepository } from "../src/repositories/bookings";
 
 const spaceId = "11111111-1111-4111-8111-111111111111";
@@ -337,5 +339,71 @@ describe("réponses minimales — schéma Booking", () => {
     // Pas de stack trace ni de données internes
     expect(JSON.stringify(res.body)).not.toMatch(/at .*\(.*\)/);
     expect(JSON.stringify(res.body)).not.toMatch(/userId/);
+  });
+});
+
+describe("QR d'acces — GET /bookings/:id/qr", () => {
+  const unknownUuid = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+
+  async function appWithBooking(status: "pending" | "paid") {
+    const bookings = new InMemoryBookingsRepository();
+    const owner = createApp({ requireAuth: requireUser(ownerId), bookings });
+    const created = await request(owner).post("/bookings").send(slot).expect(201);
+    if (status === "paid") {
+      await bookings.markPaid(created.body.id);
+    }
+    return { bookings, owner, bookingId: created.body.id as string };
+  }
+
+  it("refuse l'acces sans authentification", async () => {
+    const app = createApp();
+    const res = await request(app).get(`/bookings/${missingId}/qr`).expect(401);
+    expect(res.body).toEqual({ error: { code: "unauthorized", message: "Authentification requise" } });
+  });
+
+  it("retourne 400 pour un bookingId qui n'est pas un UUID", async () => {
+    const { owner } = await appWithBooking("pending");
+    const res = await request(owner).get("/bookings/pas-un-uuid/qr").expect(400);
+    expect(res.body).toEqual({ error: { code: "validation_error", message: "Requete invalide" } });
+  });
+
+  it("retourne 404 generique pour une reservation inexistante", async () => {
+    const { owner } = await appWithBooking("pending");
+    const res = await request(owner).get(`/bookings/${unknownUuid}/qr`).expect(404);
+    expect(res.body).toEqual({ error: { code: "not_found", message: "Ressource introuvable" } });
+  });
+
+  it("repond 404 identique a un autre utilisateur (IDOR masque)", async () => {
+    const { bookings, owner, bookingId } = await appWithBooking("paid");
+    const other = createApp({ requireAuth: requireUser(otherId), bookings });
+    const idor = await request(other).get(`/bookings/${bookingId}/qr`).expect(404);
+    const missing = await request(owner).get(`/bookings/${unknownUuid}/qr`).expect(404);
+    expect(idor.body).toEqual(missing.body);
+    expect(idor.body.error.code).toBe("not_found");
+  });
+
+  it("retourne 402 pour une reservation pending (paiement non confirme)", async () => {
+    const { owner, bookingId } = await appWithBooking("pending");
+    const res = await request(owner).get(`/bookings/${bookingId}/qr`).expect(402);
+    expect(res.body).toEqual({ error: { code: "payment_required", message: "Paiement non confirme" } });
+  });
+
+  it("delivre un token signe pour une reservation payee, avec reponse minimale", async () => {
+    const { owner, bookingId } = await appWithBooking("paid");
+    const res = await request(owner).get(`/bookings/${bookingId}/qr`).expect(200);
+    // Reponse minimale : exactement les 3 cles du contrat QrToken
+    expect(Object.keys(res.body).sort()).toEqual(["token", "validFrom", "validUntil"]);
+    expect(res.body.validFrom).toBe(slot.startsAt);
+    expect(res.body.validUntil).toBe(slot.endsAt);
+    // Le token est verifiable avec la cle de signature du serveur et porte le bon booking.
+    // nowSec injecte : horloge deterministe a l'interieur du creneau de la reservation.
+    const verified = verifyQr(res.body.token as string, config.qrSigningKey, Math.floor(Date.parse(slot.startsAt) / 1000) + 10);
+    expect(verified.ok).toBe(true);
+    if (verified.ok) {
+      expect(verified.payload.bid).toBe(bookingId);
+      expect(verified.payload.nbf).toBe(Math.floor(Date.parse(slot.startsAt) / 1000));
+      expect(verified.payload.exp).toBe(Math.floor(Date.parse(slot.endsAt) / 1000));
+      expect(typeof verified.payload.jti).toBe("string");
+    }
   });
 });

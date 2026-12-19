@@ -178,8 +178,14 @@ paths:
   /bookings/{bookingId}/payment:
     post:
       tags: [Payments]
-      summary: Payer une reservation (Stripe en mode test ou paiement simule)
-      description: Le montant n'est jamais lu dans la requete. La cle d'idempotence evite un double debit en cas de rejeu.
+      summary: Payer une reservation (Stripe Checkout en mode test, ou paiement simule)
+      description: >-
+        Le montant n'est jamais lu dans la requete : il vient de la reservation.
+        Avec Stripe, le serveur cree (ou renvoie) la session Stripe Checkout de la reservation et repond
+        status pending avec checkoutUrl, la page Stripe ou le client tape sa carte de test ; une seule
+        session ouverte par reservation, quelle que soit la cle. La reservation ne passe a paid qu'a la
+        reception du webhook checkout.session.completed (signature verifiee). En paiement simule, le
+        serveur repond directement status succeeded. La cle d'idempotence evite un double debit en cas de rejeu.
       parameters:
         - { $ref: "#/components/parameters/BookingId" }
         - name: Idempotency-Key
@@ -354,7 +360,11 @@ components:
         id: { type: string, format: uuid }
         bookingId: { type: string, format: uuid }
         amountCents: { type: integer }
-        status: { type: string, enum: [succeeded, failed] }
+        status: { type: string, enum: [pending, succeeded, failed] }
+        checkoutUrl:
+          type: string
+          format: uri
+          description: Page Stripe Checkout a ouvrir (https://checkout.stripe.com/...) quand status vaut pending ; absente en paiement simule
     QrToken:
       type: object
       properties:

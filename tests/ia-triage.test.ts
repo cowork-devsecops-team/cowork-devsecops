@@ -180,7 +180,8 @@ describe("noeud Faire la synthese", () => {
 describe("workflow n8n importable", () => {
   type NoeudN8n = { name: string; type: string; parameters: { jsCode?: string } };
   const workflow = lireJson("n8n", "workflow-tri-alertes.json") as { nodes: NoeudN8n[]; connections: Record<string, unknown> };
-  const code = (nom: string) => readFileSync(join(RACINE, "n8n", "code", nom), "utf8");
+  // Sous Windows, Git peut ecrire les fichiers avec des fins de ligne CRLF : on les ignore.
+  const code = (nom: string) => readFileSync(join(RACINE, "n8n", "code", nom), "utf8").replace(/\r\n/g, "\n");
 
   it("contient exactement le code teste ici (sinon relancer construire-workflow.py)", () => {
     const parNom = new Map(workflow.nodes.map((n) => [n.name, n]));

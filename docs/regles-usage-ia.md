@@ -70,6 +70,8 @@ morceaux pour ne pas déclencher gitleaks.
 | Confiance inférieure à 0,6 : **revue humaine** | le modèle peut se tromper (hallucinations) |
 | Alerte grave (High) déclarée « faux positif » par l'IA : **revue humaine** | l'IA ne peut pas faire disparaître seule une alerte grave |
 | Alerte qui contient un **secret** : **jamais envoyée** (nœud « Secret detecte ? ») | aucun secret chez Google, même masqué |
+| Alerte **sur** un secret (clé en dur, mot de passe, jeton, gitleaks) déclarée « faux positif » : **revue humaine** | la preuve est souvent ailleurs dans le fichier : l'évaluation l'a montré (itération 1), et ce garde-fou a marché à chaque passage (itérations 2 et 3) |
+| L'IA ne conclut jamais « faux positif » sur une supposition : sans preuve visible, « incertain » | même raison |
 | Secrets masqués aussi dans la **réponse** de l'IA | ne rien laisser fuiter dans les rapports |
 | 30 alertes au maximum par passage, une requête toutes les 7 secondes | coût et quotas maîtrisés |
 

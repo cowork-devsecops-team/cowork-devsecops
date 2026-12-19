@@ -27,6 +27,7 @@ qu'elles contenaient un secret (jamais envoyées à Gemini).
 | `n8n/workflow-tri-alertes.json` | le workflow à importer dans n8n |
 | `n8n/code/*.js` | le code des 3 nœuds Code, testé par `tests/ia-triage.test.ts` |
 | `n8n/construire-workflow.py` | reconstruit le workflow après une modification du code |
+| `n8n/ajouter-contexte.mjs` | expérience de l'itération 2 : ajoute 3 lignes de code autour de chaque alerte SARIF. **Non utilisé** : l'évaluation a montré que ce contexte trompait l'IA (voir `evaluation/README.md`) |
 | `n8n/docker-compose.yml` | lance n8n sur ton PC |
 | `tests/rapport-injection.json` | rapport piégé pour le test d'injection de prompt |
 | `tests/zap-exemple.json`, `tests/semgrep-exemple.sarif` | rapports d'exemple |

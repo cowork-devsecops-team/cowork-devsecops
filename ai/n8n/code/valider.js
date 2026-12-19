@@ -58,6 +58,14 @@ const grave = Number(alerte.poids ?? 0) >= 3;
 if (avis && grave && avis.verdict === "faux_positif_probable") {
   raisons.push("alerte grave declaree faux positif : decision humaine obligatoire");
 }
+// Une alerte sur un SECRET (cle en dur, mot de passe, jeton...) n'est jamais ecartee par l'IA seule :
+// la preuve (la valeur) est souvent ailleurs dans le fichier, l'IA ne la voit pas (evaluation, iteration 1).
+const sujetSecret = /secret|credential|password|passwd|api[_-]?key|private[_-]?key|hard-?coded|gitleaks/i.test(
+  `${alerte.outil ?? ""} ${alerte.regle_id ?? ""} ${alerte.regle ?? ""}`,
+);
+if (avis && sujetSecret && avis.verdict === "faux_positif_probable") {
+  raisons.push("alerte sur un secret declaree faux positif : decision humaine obligatoire");
+}
 
 // Cout : jetons comptes par Gemini (usageMetadata), quand la reponse est arrivee.
 const usage = reponse.usageMetadata;

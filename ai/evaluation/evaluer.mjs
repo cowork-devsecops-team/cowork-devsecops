@@ -3,8 +3,9 @@
 // (etiquettes.csv), puis ecrit evidence/ia/evaluation.md et evidence/ia/evaluation.json.
 //
 // Utilisation (a la racine du depot) :
-//   node ai/evaluation/evaluer.mjs [chemin/vers/triage.json]
-// Par defaut : ai/n8n/resultats/triage.json
+//   node ai/evaluation/evaluer.mjs [chemin/vers/triage.json] [nom-du-resultat]
+// Par defaut : ai/n8n/resultats/triage.json, resultat dans evidence/ia/evaluation.md
+// Exemple : node ai/evaluation/evaluer.mjs ai/n8n/resultats/triage.json evaluation-iteration-2
 
 /* global process, console */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -16,6 +17,7 @@ const RACINE = join(ICI, "..", "..");
 const CHEMIN_TRIAGE = process.argv[2] ?? join(RACINE, "ai", "n8n", "resultats", "triage.json");
 const CHEMIN_ETIQUETTES = join(ICI, "etiquettes.csv");
 const SORTIE = join(RACINE, "evidence", "ia");
+const NOM = (process.argv[3] ?? "evaluation").replace(/[^\w-]/g, "");
 
 // ---------- Lecture des etiquettes (CSV separe par « ; », comme Excel en francais) ----------
 function lireEtiquettes() {
@@ -198,10 +200,10 @@ function markdown(e) {
 
 const resultat = evaluer(lireEtiquettes(), JSON.parse(readFileSync(CHEMIN_TRIAGE, "utf8")));
 mkdirSync(SORTIE, { recursive: true });
-writeFileSync(join(SORTIE, "evaluation.json"), `${JSON.stringify(resultat, null, 2)}\n`);
-writeFileSync(join(SORTIE, "evaluation.md"), markdown(resultat));
+writeFileSync(join(SORTIE, `${NOM}.json`), `${JSON.stringify(resultat, null, 2)}\n`);
+writeFileSync(join(SORTIE, `${NOM}.md`), markdown(resultat));
 console.log(
   `Fausses alertes ecartees : ${resultat.avec_ia.fausses_alertes_ecartees}/${resultat.sans_ia.fausses_alertes_a_lire} (${resultat.reduction_fausses_alertes}) ; ` +
     `vrais problemes ecartes a tort : ${resultat.avec_ia.vrais_problemes_ecartes_a_tort} ; ` +
-    `accord : ${resultat.accord.taux}. Ecrit : evidence/ia/evaluation.md`,
+    `accord : ${resultat.accord.taux}. Ecrit : evidence/ia/${NOM}.md`,
 );

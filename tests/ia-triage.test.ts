@@ -122,6 +122,26 @@ describe("noeud Preparer les alertes", () => {
     expect(s.json.alerte).toMatchObject({ id: "semgrep oss:x.hardcoded-jwt-secret:lib/insecurity.ts:54", fichier: "lib/insecurity.ts" });
   });
 
+  it("envoie les lignes de contexte (contextRegion) en plus de la ligne signalee", async () => {
+    const sarif = {
+      runs: [{
+        tool: { driver: { name: "Semgrep OSS", rules: [{ id: "r", shortDescription: { text: "R" } }] } },
+        results: [{
+          ruleId: "r",
+          message: { text: "m" },
+          locations: [{ physicalLocation: {
+            artifactLocation: { uri: "routes/a.ts" },
+            region: { startLine: 14, snippet: { text: "res.sendFile(f)" } },
+            contextRegion: { startLine: 11, endLine: 17, snippet: { text: "if (!f.includes('/')) {\n  res.sendFile(f)\n}" } },
+          } }],
+        }],
+      }],
+    };
+    const [s] = await preparer([sarif], ["s.sarif"]);
+    expect(s.json.alerte).toMatchObject({ extrait_code: "res.sendFile(f)", contexte_code: expect.stringContaining("includes('/')") });
+    expect(JSON.stringify(s.json.requete)).toContain("contexte_code");
+  });
+
   it("note l'heure de debut pour mesurer la duree", async () => {
     const [s] = await preparer([lireJson("tests", "zap-exemple.json")], ["z.json"]);
     expect(Number.isNaN(Date.parse(s.json.debut))).toBe(false);
@@ -186,6 +206,17 @@ describe("noeud Valider la reponse", () => {
     const r = await valider(reponseGemini(JSON.stringify({ ...avisCorrect, verdict: "faux_positif_probable" })), { alerte: grave });
     expect(r.revue_humaine).toBe(true);
     expect(r.raisons_revue.join(" ")).toContain("alerte grave");
+  });
+
+  it("ne laisse pas l'IA ecarter seule une alerte sur un secret (cle en dur, gitleaks...)", async () => {
+    for (const alerte of [
+      { ...alerteZap, outil: "semgrep oss", regle_id: "javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret" },
+      { ...alerteZap, outil: "gitleaks", regle_id: "generic-api-key" },
+    ]) {
+      const r = await valider(reponseGemini(JSON.stringify({ ...avisCorrect, verdict: "faux_positif_probable" })), { alerte });
+      expect(r.revue_humaine).toBe(true);
+      expect(r.raisons_revue.join(" ")).toContain("alerte sur un secret");
+    }
   });
 
   it("ne confond pas la confiance de ZAP avec la gravite : « Informational (High) » n'est pas grave", async () => {

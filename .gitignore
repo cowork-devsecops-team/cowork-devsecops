@@ -224,3 +224,11 @@ dist/
 coverage/
 .env
 *.log
+
+# Terraform : etat et variables (peuvent contenir des secrets)
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+.terraform/
+crash.log

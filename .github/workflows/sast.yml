@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Semgrep (regles Node et Express)
-        run: semgrep scan --config p/nodejs --config p/expressjs --config p/security-audit --error --sarif --output semgrep.sarif .
+        run: semgrep scan --config p/nodejs --config p/expressjs --config p/security-audit --config rules/ --exclude=rules/no-exec-with-user-input.ts --error --sarif --output semgrep.sarif .
       - uses: actions/upload-artifact@v4
         if: always()
         with:

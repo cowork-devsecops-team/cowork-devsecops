@@ -3,7 +3,7 @@ import tseslint from "typescript-eslint";
 import security from "eslint-plugin-security";
 
 export default [
-  { ignores: ["dist/**", "node_modules/**", "coverage/**"] },
+  { ignores: ["dist/**", "node_modules/**", "coverage/**", "rules/no-exec-with-user-input.ts"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   security.configs.recommended,

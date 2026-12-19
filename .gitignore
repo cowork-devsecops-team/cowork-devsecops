@@ -224,3 +224,7 @@ dist/
 coverage/
 .env
 *.log
+
+# Rapports ZAP (DAST) generes en local et en CI
+zap/
+zap-local/

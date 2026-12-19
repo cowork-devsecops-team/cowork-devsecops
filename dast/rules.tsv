@@ -1,0 +1,9 @@
+# Regles ZAP qui font ECHOUER le job dast-zap (les autres restent des avertissements).
+# Format : identifiant<TAB>FAIL|WARN|IGNORE<TAB>(nom de la regle)
+10021	FAIL	(X-Content-Type-Options Header Missing)
+10037	FAIL	(Server Leaks Information via X-Powered-By)
+10098	FAIL	(Cross-Domain Misconfiguration : CORS trop ouvert)
+90022	FAIL	(Application Error Disclosure : stack trace renvoyee au client)
+40012	FAIL	(Cross Site Scripting - Reflected)
+40018	FAIL	(SQL Injection)
+90020	FAIL	(Remote OS Command Injection)

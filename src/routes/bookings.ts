@@ -5,7 +5,7 @@ import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
 import { AppError } from "../middleware/errors";
 import { InMemoryBookingsRepository, type BookingsRepository } from "../repositories/bookings";
 import { InMemorySpacesRepository, type SpacesRepository } from "../repositories/spaces";
-import { bookingParams, createBookingBody } from "../schemas/bookings";
+import { bookingParams, createBookingBody, emptyBookingsQuery } from "../schemas/bookings";
 
 /**
  * Point d'intégration du rôle A.
@@ -57,6 +57,7 @@ export function createBookingsRouter(options: {
 
   router.get("/", requireAuth, async (req, res) => {
     const userId = currentUserId(req);
+    emptyBookingsQuery.parse(req.query);
     const userBookings = await bookings.findByUserId(userId);
     res.json(userBookings);
   });

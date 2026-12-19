@@ -224,3 +224,8 @@ dist/
 coverage/
 .env
 *.log
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/

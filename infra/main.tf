@@ -1,12 +1,12 @@
 terraform {
-  required_version = ">= 1.6"
+  required_version = ">= 1.10"
   required_providers {
     aws = {
       source  = "hashicorp/aws"
       version = "~> 6.0"
     }
   }
-  # Etat distant chiffre : a activer apres creation du bucket S3 (voir README)
+  # Etat distant chiffre : a activer apres creation du bucket (infra/bootstrap)
   # backend "s3" {}
 }
 
@@ -19,6 +19,18 @@ variable "region" {
   default = "eu-west-3"
 }
 
+# Cle KMS du projet : secrets, depot d'images (rotation annuelle automatique)
+resource "aws_kms_key" "cowork" {
+  description             = "Cle CoWork : secrets et depot d'images"
+  enable_key_rotation     = true
+  deletion_window_in_days = 7
+}
+
+resource "aws_kms_alias" "cowork" {
+  name          = "alias/cowork"
+  target_key_id = aws_kms_key.cowork.key_id
+}
+
 # Depot d'images de l'API
 resource "aws_ecr_repository" "api" {
   name                 = "cowork-api"
@@ -26,17 +38,24 @@ resource "aws_ecr_repository" "api" {
   image_scanning_configuration {
     scan_on_push = true
   }
+  encryption_configuration {
+    encryption_type = "KMS"
+    kms_key         = aws_kms_key.cowork.arn
+  }
 }
 
 # Coffres de secrets : seuls les conteneurs sont crees ici, jamais les valeurs
 resource "aws_secretsmanager_secret" "postgres_password" {
-  name = "cowork/postgres-password"
+  name       = "cowork/postgres-password"
+  kms_key_id = aws_kms_key.cowork.arn
 }
 
 resource "aws_secretsmanager_secret" "app_db_password" {
-  name = "cowork/app-db-password"
+  name       = "cowork/app-db-password"
+  kms_key_id = aws_kms_key.cowork.arn
 }
 
 resource "aws_secretsmanager_secret" "qr_signing_key" {
-  name = "cowork/qr-signing-key"
+  name       = "cowork/qr-signing-key"
+  kms_key_id = aws_kms_key.cowork.arn
 }

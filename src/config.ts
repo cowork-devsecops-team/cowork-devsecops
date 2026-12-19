@@ -14,4 +14,9 @@ export const config = {
   port: env.PORT,
   corsOrigins: env.CORS_ORIGINS.split(",").map((o) => o.trim()).filter((o) => o && o !== "*"),
   qrSigningKey: env.QR_SIGNING_KEY,
+  jwtSecret: process.env.JWT_SECRET || (process.env.NODE_ENV === 'test' ? 'test-secret-only' : ''),
 };
+
+if (!config.jwtSecret) {
+  throw new Error('FATAL: JWT_SECRET est manquant dans les variables d’environnement.');
+}

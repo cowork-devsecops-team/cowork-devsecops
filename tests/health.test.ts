@@ -31,4 +31,14 @@ describe("securite de base de l'API", () => {
     expect(res.status).toBe(404);
     expect(JSON.stringify(res.body)).not.toMatch(/at .*\(.*\)/);
   });
+
+  it("JSON malformé : 400 avec code validation_error sans stack trace", async () => {
+    const res = await request(app)
+      .post("/bookings")
+      .set("Content-Type", "application/json")
+      .send("{invalid json}");
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: { code: "validation_error", message: "Requete invalide" } });
+    expect(JSON.stringify(res.body)).not.toMatch(/at .*\(.*\)/);
+  });
 });

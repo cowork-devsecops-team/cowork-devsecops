@@ -224,3 +224,6 @@ dist/
 coverage/
 .env
 *.log
+
+# Generated API documentation
+/redoc-static.html

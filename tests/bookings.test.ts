@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import rateLimit, { MemoryStore } from "express-rate-limit";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { InMemoryBookingsRepository } from "../src/repositories/bookings";
@@ -210,5 +211,131 @@ describe("réservations HTTP", () => {
     const after = await request(app).get("/bookings").expect(200);
     expect(after.body).toHaveLength(1);
     expect(after.body[0].status).toBe("cancelled");
+  });
+
+  // H2 — contrat strict : UUID invalide dans le path
+  it("GET /bookings/:id retourne 400 si bookingId n'est pas un UUID valide", async () => {
+    const { app } = appFor(ownerId);
+    const res = await request(app).get("/bookings/not-a-uuid").expect(400);
+    expect(res.body).toEqual({ error: { code: "validation_error", message: "Requete invalide" } });
+  });
+
+  // M2 — contrat strict H1 : query param supplémentaire rejeté sur GET /bookings
+  it("GET /bookings retourne 400 si la query contient un paramètre non autorisé", async () => {
+    const { app } = appFor(ownerId);
+    const res = await request(app).get("/bookings").query({ extra: "1" }).expect(400);
+    expect(Object.keys(res.body as Record<string, unknown>).sort()).toEqual(["error"]);
+    const err = res.body.error as Record<string, unknown>;
+    expect(err["code"]).toBe("validation_error");
+    expect(typeof err["message"]).toBe("string");
+    expect((err["message"] as string).length).toBeGreaterThan(0);
+  });
+
+  // H3 — contrat strict : champ inconnu dans le body de POST /bookings
+  it("POST /bookings retourne 400 si le body contient un champ inconnu", async () => {
+    const { app } = appFor(ownerId);
+    const res = await request(app).post("/bookings").send({ ...slot, foo: "bar" }).expect(400);
+    expect(res.body).toEqual({ error: { code: "validation_error", message: "Requete invalide" } });
+  });
+
+  it("POST /bookings bloque la 4e requête quand la limite est 3", async () => {
+    const limiter = rateLimit({
+      windowMs: 60_000,
+      limit: 3,
+      store: new MemoryStore(),
+      standardHeaders: true,
+      legacyHeaders: false,
+      handler: (_req, res) => {
+        res.status(429).json({
+          error: { code: "too_many_requests", message: "Trop de requêtes" },
+        });
+      },
+    });
+    const app = createApp({
+      requireAuth: requireUser(ownerId),
+      bookings: new InMemoryBookingsRepository(),
+      bookingRateLimit: limiter,
+    });
+    const futureSlots = ["09", "10", "11", "12"].map((h) => ({
+      spaceId,
+      startsAt: `2027-06-01T${h}:00:00.000Z`,
+      endsAt: `2027-06-01T${String(Number(h) + 1).padStart(2, "0")}:00:00.000Z`,
+    }));
+    await request(app).post("/bookings").send(futureSlots[0]).expect(201);
+    await request(app).post("/bookings").send(futureSlots[1]).expect(201);
+    await request(app).post("/bookings").send(futureSlots[2]).expect(201);
+    const res = await request(app).post("/bookings").send(futureSlots[3]).expect(429);
+    expect(res.body).toEqual({
+      error: { code: "too_many_requests", message: "Trop de requêtes" },
+    });
+  });
+});
+
+// Clés exactes attendues dans chaque objet Booking (schéma OpenAPI).
+const BOOKING_KEYS = ["id", "spaceId", "userId", "startsAt", "endsAt", "priceCents", "currency", "status"].sort();
+
+function assertBookingShape(body: Record<string, unknown>): void {
+  expect(Object.keys(body).sort()).toEqual(BOOKING_KEYS);
+}
+
+describe("réponses minimales — schéma Booking", () => {
+  it("POST /bookings 201 : exactement les 8 clés du schéma Booking, sans champ interne", async () => {
+    const { app } = appFor(ownerId);
+    const res = await request(app).post("/bookings").send(slot).expect(201);
+    assertBookingShape(res.body as Record<string, unknown>);
+  });
+
+  it("GET /bookings 200 : chaque réservation contient exactement les 8 clés du schéma Booking", async () => {
+    const bookings = new InMemoryBookingsRepository();
+    const { app } = appFor(ownerId, bookings);
+    await request(app).post("/bookings").send(slot).expect(201);
+    const res = await request(app).get("/bookings").expect(200);
+    expect(res.body).toHaveLength(1);
+    for (const item of res.body as Record<string, unknown>[]) {
+      assertBookingShape(item);
+    }
+  });
+
+  it("GET /bookings/:id 200 : exactement les 8 clés du schéma Booking, sans champ interne", async () => {
+    const bookings = new InMemoryBookingsRepository();
+    const { app } = appFor(ownerId, bookings);
+    const created = await request(app).post("/bookings").send(slot).expect(201);
+    const res = await request(app).get(`/bookings/${created.body.id as string}`).expect(200);
+    assertBookingShape(res.body as Record<string, unknown>);
+  });
+
+  it("erreur 400 Zod : réponse contient uniquement error.code et error.message, sans issues ni stack trace", async () => {
+    const { app } = appFor(ownerId);
+    const res = await request(app)
+      .post("/bookings")
+      .send({ ...slot, priceCents: 1 })
+      .expect(400);
+    // Structure de premier niveau : uniquement la clé "error"
+    expect(Object.keys(res.body as Record<string, unknown>).sort()).toEqual(["error"]);
+    // Structure de error : uniquement code et message
+    const err = res.body.error as Record<string, unknown>;
+    expect(Object.keys(err).sort()).toEqual(["code", "message"]);
+    expect(typeof err["message"]).toBe("string");
+    expect((err["message"] as string).length).toBeGreaterThan(0);
+    expect(err["code"]).toBe("validation_error");
+    // Pas d'issues Zod ni de stack trace
+    expect(JSON.stringify(res.body)).not.toMatch(/issues/);
+    expect(JSON.stringify(res.body)).not.toMatch(/at .*\(.*\)/);
+  });
+
+  it("erreur 401 : réponse contient uniquement error.code et error.message, sans données internes ni stack trace", async () => {
+    const app = createApp();
+    const res = await request(app).get("/bookings").expect(401);
+    // Structure de premier niveau : uniquement la clé "error"
+    expect(Object.keys(res.body as Record<string, unknown>).sort()).toEqual(["error"]);
+    // Structure de error : uniquement code et message
+    const err = res.body.error as Record<string, unknown>;
+    expect(Object.keys(err).sort()).toEqual(["code", "message"]);
+    expect(typeof err["message"]).toBe("string");
+    expect((err["message"] as string).length).toBeGreaterThan(0);
+    expect(err["code"]).toBe("unauthorized");
+    // Pas de stack trace ni de données internes
+    expect(JSON.stringify(res.body)).not.toMatch(/at .*\(.*\)/);
+    expect(JSON.stringify(res.body)).not.toMatch(/userId/);
   });
 });

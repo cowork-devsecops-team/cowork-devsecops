@@ -40,7 +40,7 @@ export function verifyQr(token: string, key: string, nowSec = Math.floor(Date.no
   } catch {
     return { ok: false, reason: "malformed" };
   }
-  if (typeof payload.bid !== "string" || typeof payload.nbf !== "number" || typeof payload.exp !== "number") {
+  if (typeof payload.bid !== "string" || typeof payload.nbf !== "number" || typeof payload.exp !== "number" || typeof payload.jti !== "string" || payload.jti.length === 0) {
     return { ok: false, reason: "malformed" };
   }
   if (nowSec < payload.nbf) return { ok: false, reason: "not_yet_valid" };

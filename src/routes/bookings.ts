@@ -1,6 +1,7 @@
 import type { Request, RequestHandler, Response } from "express";
 import { Router } from "express";
 import { z } from "zod";
+import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
 import { AppError } from "../middleware/errors";
 import { InMemoryBookingsRepository, type BookingsRepository } from "../repositories/bookings";
 import { InMemorySpacesRepository, type SpacesRepository } from "../repositories/spaces";
@@ -33,10 +34,25 @@ export function createBookingsRouter(options: {
   bookings?: BookingsRepository;
   spaces?: SpacesRepository;
   requireAuth?: RequireAuth;
+  rateLimit?: RateLimitRequestHandler;
 } = {}) {
   const bookings = options.bookings ?? new InMemoryBookingsRepository();
   const spaces = options.spaces ?? new InMemorySpacesRepository();
   const requireAuth = options.requireAuth ?? authenticationRequired;
+
+  // Créé ici pour que chaque instance du router ait son propre MemoryStore.
+  const postRateLimit = options.rateLimit ?? rateLimit({
+    windowMs: 60_000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        error: { code: "too_many_requests", message: "Trop de requêtes" },
+      });
+    },
+  });
+
   const router = Router();
 
   router.get("/", requireAuth, async (req, res) => {
@@ -45,7 +61,7 @@ export function createBookingsRouter(options: {
     res.json(userBookings);
   });
 
-  router.post("/", requireAuth, async (req, res) => {
+  router.post("/", postRateLimit, requireAuth, async (req, res) => {
     const userId = currentUserId(req);
     const body = createBookingBody.parse(req.body);
     const space = await spaces.findById(body.spaceId);

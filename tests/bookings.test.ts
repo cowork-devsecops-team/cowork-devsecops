@@ -1,4 +1,5 @@
 import type { RequestHandler } from "express";
+import rateLimit, { MemoryStore } from "express-rate-limit";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { InMemoryBookingsRepository } from "../src/repositories/bookings";
@@ -210,5 +211,37 @@ describe("réservations HTTP", () => {
     const after = await request(app).get("/bookings").expect(200);
     expect(after.body).toHaveLength(1);
     expect(after.body[0].status).toBe("cancelled");
+  });
+
+  it("POST /bookings bloque la 4e requête quand la limite est 3", async () => {
+    const limiter = rateLimit({
+      windowMs: 60_000,
+      limit: 3,
+      store: new MemoryStore(),
+      standardHeaders: true,
+      legacyHeaders: false,
+      handler: (_req, res) => {
+        res.status(429).json({
+          error: { code: "too_many_requests", message: "Trop de requêtes" },
+        });
+      },
+    });
+    const app = createApp({
+      requireAuth: requireUser(ownerId),
+      bookings: new InMemoryBookingsRepository(),
+      bookingRateLimit: limiter,
+    });
+    const futureSlots = ["09", "10", "11", "12"].map((h) => ({
+      spaceId,
+      startsAt: `2027-06-01T${h}:00:00.000Z`,
+      endsAt: `2027-06-01T${String(Number(h) + 1).padStart(2, "0")}:00:00.000Z`,
+    }));
+    await request(app).post("/bookings").send(futureSlots[0]).expect(201);
+    await request(app).post("/bookings").send(futureSlots[1]).expect(201);
+    await request(app).post("/bookings").send(futureSlots[2]).expect(201);
+    const res = await request(app).post("/bookings").send(futureSlots[3]).expect(429);
+    expect(res.body).toEqual({
+      error: { code: "too_many_requests", message: "Trop de requêtes" },
+    });
   });
 });

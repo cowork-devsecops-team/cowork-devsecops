@@ -2,6 +2,7 @@ import express, { type RequestHandler } from "express";
 import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
+import { type RateLimitRequestHandler } from "express-rate-limit";
 import { config } from "./config";
 import { healthRouter } from "./routes/health";
 import { createSpacesRouter } from "./routes/spaces";
@@ -14,6 +15,8 @@ export interface AppDependencies {
   /** Middleware `requireAuth` du rôle A. Absent : /bookings répond 401. */
   requireAuth?: RequestHandler;
   bookings?: BookingsRepository;
+  /** Rate limiter pour POST /bookings. Absent : défaut 10 req/min/IP actif. */
+  bookingRateLimit?: RateLimitRequestHandler;
 }
 
 export function createApp(deps: AppDependencies = {}) {
@@ -28,7 +31,7 @@ export function createApp(deps: AppDependencies = {}) {
 
   app.use("/health", healthRouter);
   app.use("/spaces", createSpacesRouter(spaces, bookings));
-  app.use("/bookings", createBookingsRouter({ bookings, spaces, requireAuth: deps.requireAuth }));
+  app.use("/bookings", createBookingsRouter({ bookings, spaces, requireAuth: deps.requireAuth, rateLimit: deps.bookingRateLimit }));
   // Route a ajouter : /qr (voir openapi.yaml). Brancher requireAuth de A ici aussi.
 
   app.use(notFound);

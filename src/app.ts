@@ -5,10 +5,14 @@ import rateLimit from "express-rate-limit";
 import { config } from "./config";
 import { healthRouter } from "./routes/health";
 import { errorHandler, notFound } from "./middleware/errors";
+import { requestLogger } from "./middleware/requestLogger";
+import type { Logger } from "pino";
 
-export function createApp() {
+export function createApp(options: { logger?: Logger } = {}) {
   const app = express();
   app.disable("x-powered-by");
+  // En premier : meme les requetes refusees plus loin (CORS, 429) sont journalisees.
+  app.use(requestLogger(options.logger));
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins }));
   app.use(express.json({ limit: "100kb" }));

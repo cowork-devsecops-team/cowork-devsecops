@@ -40,3 +40,17 @@ resource "aws_secretsmanager_secret" "app_db_password" {
 resource "aws_secretsmanager_secret" "qr_signing_key" {
   name = "cowork/qr-signing-key"
 }
+
+# DEMONSTRATION : erreur volontaire pour bloquer la gate (ne jamais fusionner)
+resource "aws_security_group" "demo_ouvert" {
+  name        = "demo-ouvert"
+  description = "Demonstration gate securite"
+
+  ingress {
+    description = "SSH ouvert a tout Internet"
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}

@@ -59,6 +59,16 @@ if (avis && grave && avis.verdict === "faux_positif_probable") {
   raisons.push("alerte grave declaree faux positif : decision humaine obligatoire");
 }
 
+// Cout : jetons comptes par Gemini (usageMetadata), quand la reponse est arrivee.
+const usage = reponse.usageMetadata;
+const jetons = usage
+  ? {
+      entree: usage.promptTokenCount ?? 0,
+      sortie: (usage.candidatesTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0),
+      total: usage.totalTokenCount ?? 0,
+    }
+  : null;
+
 return {
   json: {
     id: alerte.id,
@@ -75,5 +85,6 @@ return {
     raisons_revue: raisons,
     reponse_valide: Boolean(avis),
     erreur,
+    jetons,
   },
 };

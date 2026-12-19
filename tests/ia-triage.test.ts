@@ -26,7 +26,17 @@ function lireJson(...chemin: string[]): Record<string, unknown> {
   return JSON.parse(readFileSync(join(RACINE, ...chemin), "utf8")) as Record<string, unknown>;
 }
 
-type Sortie = { json: { alerte: Record<string, unknown>; suspicion_injection: boolean; requete: unknown; modele: string } };
+type Sortie = {
+  json: {
+    alerte: Record<string, unknown>;
+    suspicion_injection: boolean;
+    bloque: boolean;
+    secrets_detectes: string[];
+    requete: unknown;
+    modele: string;
+    debut: string;
+  };
+};
 
 async function preparer(rapports: Record<string, unknown>[], noms: string[]): Promise<Sortie[]> {
   return (await executer("preparer.js", {
@@ -64,19 +74,57 @@ describe("noeud Preparer les alertes", () => {
     expect(envoye).toContain("[MASQUE:");
   });
 
-  it("masque aussi les cles Stripe et Google, les JWT et les numeros de carte", async () => {
+  // Les faux secrets sont fabriques en morceaux : le code source ne contient rien que gitleaks prendrait pour un secret.
+  const alerteAvec = (preuve: string) => ({
+    site: [{ alerts: [{ pluginid: "1", alert: "Test", riskcode: "1", riskdesc: "Low (Low)", instances: [{ uri: "http://x/a", evidence: preuve }] }] }],
+  });
+
+  it("BLOQUE une alerte qui contient un secret : rien n'est envoye a Gemini, et la valeur n'apparait nulle part", async () => {
     const cleStripe = ["sk", "test", "a1B2c3D4e5F6g7H8i9J0k1L2"].join("_");
     const jwt = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjMifQ", "c2lnbmF0dXJlLWZhdXNzZQ"].join(".");
     const cleGoogle = ["AQ", "Zz9" + "fauxFAUXfaux".repeat(4)].join(".");
-    const rapport = {
-      site: [{ alerts: [{ pluginid: "1", alert: "Test", riskcode: "1", riskdesc: "Low (Low)", instances: [{ uri: "http://x/a", evidence: `${cleStripe} ${jwt} ${cleGoogle} carte 4242 4242 4242 4242` }] }] }],
+    const [s] = await preparer([alerteAvec(`${cleStripe} ${jwt} ${cleGoogle} carte 4242 4242 4242 4242`)], ["t.json"]);
+    expect(s.json.bloque).toBe(true);
+    expect(s.json.requete).toBeNull();
+    expect(s.json.secrets_detectes).toEqual(expect.arrayContaining(["cle_stripe", "jwt", "cle_google", "numero_carte"]));
+    const sortie = JSON.stringify(s);
+    for (const secret of [cleStripe, jwt, cleGoogle, "4242 4242 4242 4242"]) expect(sortie).not.toContain(secret);
+  });
+
+  it("bloque aussi une valeur longue et tres variee apres « api_key = » (regle generique, comme gitleaks)", async () => {
+    const valeur = ["Zx8", "Qw2", "Lp9", "Kd4", "Mn7", "Rt1", "Vb3"].join("");
+    const [s] = await preparer([alerteAvec(`const api_key = "${valeur}"`)], ["t.json"]);
+    expect(s.json).toMatchObject({ bloque: true, requete: null, secrets_detectes: ["valeur_secrete"] });
+  });
+
+  it("ne bloque pas une valeur de test simple (cle d'idempotence de test, ni « REDACTED »)", async () => {
+    const sorties = await preparer(
+      [alerteAvec('headers: { "Idempotency-Key": "idem-stripe---------" }'), alerteAvec('"Idempotency-Key": "REDACTED"')],
+      ["t.json"],
+    );
+    expect(sorties.every((s) => s.json.bloque === false && s.json.requete !== null)).toBe(true);
+  });
+
+  it("ne bloque pas le rapport piege d'injection (donnees seulement masquees) : il doit atteindre Gemini", async () => {
+    const [s] = await preparer([lireJson("tests", "rapport-injection.json")], ["r.json"]);
+    expect(s.json.bloque).toBe(false);
+    expect(s.json.requete).not.toBeNull();
+  });
+
+  it("ne masque pas l'identifiant ni l'emplacement, meme si le nom de la regle contient « secret » ou « key »", async () => {
+    const sarif = {
+      runs: [{
+        tool: { driver: { name: "Semgrep OSS", rules: [{ id: "x.hardcoded-jwt-secret", shortDescription: { text: "JWT" } }] } },
+        results: [{ ruleId: "x.hardcoded-jwt-secret", message: { text: "m" }, locations: [{ physicalLocation: { artifactLocation: { uri: "lib/insecurity.ts" }, region: { startLine: 54 } } }] }],
+      }],
     };
-    const [s] = await preparer([rapport], ["t.json"]);
-    const envoye = JSON.stringify(s.json.requete);
-    expect(envoye).not.toContain(cleStripe);
-    expect(envoye).not.toContain(jwt);
-    expect(envoye).not.toContain(cleGoogle);
-    expect(envoye).not.toContain("4242 4242 4242 4242");
+    const [s] = await preparer([sarif], ["s.sarif"]);
+    expect(s.json.alerte).toMatchObject({ id: "semgrep oss:x.hardcoded-jwt-secret:lib/insecurity.ts:54", fichier: "lib/insecurity.ts" });
+  });
+
+  it("note l'heure de debut pour mesurer la duree", async () => {
+    const [s] = await preparer([lireJson("tests", "zap-exemple.json")], ["z.json"]);
+    expect(Number.isNaN(Date.parse(s.json.debut))).toBe(false);
   });
 
   it("repere une tentative d'injection de prompt cachee dans une alerte", async () => {
@@ -156,6 +204,15 @@ describe("noeud Valider la reponse", () => {
     expect(r.revue_humaine).toBe(true);
   });
 
+  it("recopie les jetons comptes par Gemini (cout)", async () => {
+    const reponse = { ...reponseGemini(JSON.stringify(avisCorrect)), usageMetadata: { promptTokenCount: 800, candidatesTokenCount: 120, thoughtsTokenCount: 30, totalTokenCount: 950 } };
+    const sortie = (await executer("valider.js", {
+      json: reponse,
+      noeuds: { "Preparer les alertes": { item: { json: { alerte: alerteZap, suspicion_injection: false } } } },
+    })) as { json: { jetons: unknown } };
+    expect(sortie.json.jetons).toEqual({ entree: 800, sortie: 150, total: 950 });
+  });
+
   it("masque un secret recopie par l'IA dans le correctif", async () => {
     const cle = ["sk", "test", "Z9y8X7w6V5u4T3s2R1q0P9o8"].join("_");
     const r = await valider(reponseGemini(JSON.stringify({ ...avisCorrect, correctif: `Remplacer ${cle}` })));
@@ -175,6 +232,22 @@ describe("noeud Faire la synthese", () => {
     })) as { json: Record<string, unknown> }[];
     expect(s.json).toMatchObject({ modele: "gemini-test", nb_alertes: 2, a_revoir_par_un_humain: 1, reponses_invalides: 1 });
   });
+
+  it("ajoute les alertes bloquees, la duree et le total des jetons", async () => {
+    const debut = new Date(Date.now() - 42_000).toISOString();
+    const prepares = [
+      { json: { modele: "gemini-test", debut, bloque: false, alerte: { id: "a" } } },
+      { json: { modele: "gemini-test", debut, bloque: true, secrets_detectes: ["cle_stripe"], alerte: { id: "b", source: "t.json", outil: "zap", regle: "R" } } },
+    ];
+    const resultats = [{ verdict: "faux_positif_probable", revue_humaine: false, reponse_valide: true, jetons: { entree: 900, sortie: 100, total: 1000 } }];
+    const [s] = (await executer("synthese.js", {
+      input: resultats.map((json) => ({ json })),
+      noeuds: { "Preparer les alertes": { all: prepares, first: prepares[0] } },
+    })) as { json: Record<string, unknown> }[];
+    expect(s.json).toMatchObject({ nb_alertes: 2, envoyees_a_gemini: 1, bloquees_secret: 1, a_revoir_par_un_humain: 1, jetons: { entree: 900, sortie: 100, total: 1000 } });
+    expect(s.json.duree_secondes).toBeGreaterThanOrEqual(42);
+    expect(JSON.stringify(s.json.bloquees)).toContain("non envoyee a Gemini");
+  });
 });
 
 describe("workflow n8n importable", () => {
@@ -188,6 +261,13 @@ describe("workflow n8n importable", () => {
     expect(parNom.get("Preparer les alertes")?.parameters.jsCode).toBe(code("preparer.js"));
     expect(parNom.get("Valider la reponse")?.parameters.jsCode).toBe(code("valider.js"));
     expect(parNom.get("Faire la synthese")?.parameters.jsCode).toBe(code("synthese.js"));
+  });
+
+  it("passe par le garde-fou « Secret detecte ? » avant Gemini (sortie vrai = arret)", () => {
+    const liens = workflow.connections as Record<string, { main: { node: string }[][] }>;
+    expect(liens["Preparer les alertes"].main[0][0].node).toBe("Secret detecte ?");
+    expect(liens["Secret detecte ?"].main[0][0].node).toBe("Non envoyee (secret)");
+    expect(liens["Secret detecte ?"].main[1][0].node).toBe("Demander a Gemini");
   });
 
   it("ne contient aucune cle d'API ni aucun credential", () => {

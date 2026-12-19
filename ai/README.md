@@ -8,6 +8,7 @@ Responsable : rôle D. Règles à respecter : `docs/regles-usage-ia.md`.
 rapports/ (ZAP, Semgrep, CodeQL)
   → Lire les rapports → Extraire le JSON
   → Préparer les alertes   (une alerte = une requête, données interdites masquées)
+  → Secret detecte ?       (oui : « Non envoyee (secret) », l'alerte s'arrête là)
   → Demander à Gemini      (réponse imposée en JSON, 1 requête toutes les 7 s)
   → Valider la réponse     (format revérifié, garde-fous, revue humaine si doute)
   → Faire la synthèse      → resultats/triage.json
@@ -15,7 +16,9 @@ rapports/ (ZAP, Semgrep, CodeQL)
 
 Pour chaque alerte, `triage.json` donne : un **verdict** (vrai positif probable, faux positif
 probable, incertain), une **confiance**, une **priorité**, une **explication** simple, une piste
-de **correctif**, et s'il faut une **revue humaine** (avec la raison).
+de **correctif**, et s'il faut une **revue humaine** (avec la raison). Le fichier donne aussi la
+**durée** du passage, les **jetons** consommés, et la liste des alertes **bloquées** parce
+qu'elles contenaient un secret (jamais envoyées à Gemini).
 
 ## Fichiers
 
@@ -27,6 +30,7 @@ de **correctif**, et s'il faut une **revue humaine** (avec la raison).
 | `n8n/docker-compose.yml` | lance n8n sur ton PC |
 | `tests/rapport-injection.json` | rapport piégé pour le test d'injection de prompt |
 | `tests/zap-exemple.json`, `tests/semgrep-exemple.sarif` | rapports d'exemple |
+| `evaluation/` | évaluation chiffrée : 30 alertes étiquetées à la main, script de calcul (voir son README) |
 
 ## Mise en route (une seule fois)
 

@@ -45,10 +45,20 @@ Il est interdit d'envoyer à l'IA, et à tout outil d'IA en général (ChatGPT, 
 | Données personnelles | e-mails, noms, adresses IP de vraies personnes |
 | Infrastructure | noms d'hôtes internes, adresses du staging et de la production |
 
-**Comment c'est garanti :** avant chaque envoi, le nœud « Préparer les alertes » de n8n
-**masque automatiquement** ces données (remplacées par `[MASQUE:...]`), ne garde que le chemin
-des URL (ni hôte ni paramètres) et coupe les textes trop longs. Le masquage est vérifié par
-des tests (`ai/tests/`).
+**Comment c'est garanti, en trois couches :**
+
+1. **Blocage.** Si une alerte contient un **secret** (clé privée, JWT, clé Stripe, Google, GitHub
+   ou AWS, secret de webhook, numéro de carte valide, ou valeur longue et très variée après un mot
+   comme `key`, `secret`, `token`, à la manière de gitleaks), elle **n'est pas envoyée du tout**,
+   même masquée. Le nœud « Secret detecte ? » l'arrête, et elle part en revue humaine.
+2. **Masquage.** Les autres données sensibles (mots de passe faibles, e-mails, jetons « Bearer »)
+   sont remplacées par `[MASQUE:...]`. On ne garde que le chemin des URL (ni hôte ni paramètres),
+   et les textes trop longs sont coupés.
+3. **Dernier contrôle.** Juste avant l'envoi, la requête complète est fouillée une deuxième fois.
+   Si un secret y est encore, l'alerte est bloquée.
+
+Le tout est vérifié par des tests (`tests/ia-triage.test.ts`), avec de faux secrets fabriqués en
+morceaux pour ne pas déclencher gitleaks.
 
 ## 5. Garde-fous
 
@@ -59,6 +69,7 @@ des tests (`ai/tests/`).
 | Réponse imposée au **format JSON** avec des valeurs autorisées, puis **revérifiée** par n8n | une réponse mal formée devient « incertain » |
 | Confiance inférieure à 0,6 : **revue humaine** | le modèle peut se tromper (hallucinations) |
 | Alerte grave (High) déclarée « faux positif » par l'IA : **revue humaine** | l'IA ne peut pas faire disparaître seule une alerte grave |
+| Alerte qui contient un **secret** : **jamais envoyée** (nœud « Secret detecte ? ») | aucun secret chez Google, même masqué |
 | Secrets masqués aussi dans la **réponse** de l'IA | ne rien laisser fuiter dans les rapports |
 | 30 alertes au maximum par passage, une requête toutes les 7 secondes | coût et quotas maîtrisés |
 
@@ -67,11 +78,11 @@ des tests (`ai/tests/`).
 | Risque | Contrôle dans CoWork | Comment on le teste |
 |---|---|---|
 | LLM01 Injection de prompt | données encadrées, détection des phrases d'injection, revue humaine | rapport piégé `ai/tests/rapport-injection.json` |
-| LLM02 Fuite d'informations sensibles | masquage avant l'envoi et après la réponse | tests de masquage dans `ai/tests/` |
+| LLM02 Fuite d'informations sensibles | blocage des alertes avec secret, masquage avant l'envoi et après la réponse | tests de blocage et de masquage (`tests/ia-triage.test.ts`) |
 | LLM05 Mauvaise gestion des réponses | JSON imposé, valeurs vérifiées, sinon « incertain » | réponses fausses simulées dans `ai/tests/` |
 | LLM06 Trop d'autonomie | l'IA ne bloque, ne corrige et ne ferme rien | règles des sections 2 et 5 |
-| LLM09 Désinformation (hallucinations) | confiance minimale, revue humaine, évaluation sur un jeu d'alertes étiquetées à la main | évaluation chiffrée (rôle A) |
-| LLM10 Consommation sans limite | 30 alertes maximum, une requête toutes les 7 secondes | paramètres du workflow |
+| LLM09 Désinformation (hallucinations) | confiance minimale, revue humaine, évaluation sur un jeu d'alertes étiquetées à la main | évaluation chiffrée : `ai/evaluation/` (rôle D) |
+| LLM10 Consommation sans limite | 30 alertes maximum, une requête toutes les 7 secondes, jetons et durée mesurés | paramètres du workflow, `triage.json` |
 
 ## 7. Code écrit avec l'aide d'une IA
 

@@ -61,3 +61,13 @@ CREATE TABLE refresh_tokens (
 );
 
 CREATE INDEX idx_bookings_user ON bookings(user_id);
+
+-- Scans de QR : un jeton (jti) ne peut etre scanne qu'une seule fois (anti-rejeu)
+CREATE TABLE qr_scans (
+  id         BIGSERIAL PRIMARY KEY,
+  jti        TEXT NOT NULL,
+  booking_id UUID NOT NULL REFERENCES bookings(id),
+  scanned_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT qr_scans_jti_unique UNIQUE (jti)
+);
+CREATE INDEX idx_qr_scans_booking ON qr_scans(booking_id);

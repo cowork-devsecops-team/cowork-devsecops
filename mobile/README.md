@@ -89,10 +89,38 @@ cd ~/cowork-devsecops && npx jest tests/mobile-logique.test.ts tests/mobile-simu
 | PLATFORM | **Capture d'écran bloquée** sur l'écran du QR | le QR d'accès ne doit pas être partagé |
 | CODE | Aucun secret dans l'application (`EXPO_PUBLIC_API_URL` est une adresse publique), aucune clé Stripe, aucune carte bancaire saisie dans l'application (elle est tapée sur la page de Stripe) | tout ce qui est dans l'APK peut être lu (jadx, MobSF) |
 | CODE | Pas de bibliothèque de navigation, messages d'erreur simples, délai de 15 s par requête | moins de dépendances, pas de fuite d'informations |
+| CODE | Version release signée avec **notre clé** (plugin `plugins/signature-release.js`), jamais avec la clé de debug | personne ne peut publier une fausse mise à jour (MobSF) |
+| PLATFORM | **Android 10 minimum** (`minSdkVersion: 29`) | pas d'installation sur des téléphones sans correctifs de sécurité (MobSF) |
+| PLATFORM | **7 permissions inutiles bloquées** (`android.blockedPermissions` : stockage, photos, empreinte, vibreur, fenêtre par-dessus les autres) | moindre privilège : l'application ne demande qu'Internet (MobSF) |
 
 **Dépendances (SCA) :** `npm audit` signale 7 vulnérabilités **modérées** dans `minimatch`, via
 `@expo/fingerprint`, un **outil de build** d'Expo qui n'est pas embarqué dans l'application. La
 correction proposée rétrograderait Expo : risque accepté, à revérifier à chaque mise à jour d'Expo.
+
+## Analyse MobSF de l'APK
+
+Résultat avant/après (score 43 → 52, alertes graves 4 → 1) : **`evidence/mobile/mobsf-avant-apres.md`**.
+
+**Construire l'APK release** (il faut Java 17 ou plus et le SDK Android ; sinon : EAS Build d'Expo) :
+
+```bash
+cd mobile
+npx expo prebuild --platform android --clean
+# Adresse publique de l'API (jamais de secret dans EXPO_PUBLIC_*) :
+export EXPO_PUBLIC_API_URL=https://<adresse-de-l-api>
+# Clé de signature : créée UNE fois par l'équipe, gardée hors du dépôt (*.jks est ignoré).
+keytool -genkeypair -keystore ~/cowork-release.jks -storetype PKCS12 -alias cowork \
+  -keyalg RSA -keysize 4096 -sigalg SHA256withRSA -validity 10000
+export COWORK_KEYSTORE=~/cowork-release.jks COWORK_KEY_ALIAS=cowork
+read -s -p "Mot de passe de la clé : " COWORK_KEYSTORE_PASSWORD; export COWORK_KEYSTORE_PASSWORD
+export COWORK_KEY_PASSWORD="$COWORK_KEYSTORE_PASSWORD"
+cd android && ./gradlew assembleRelease
+# APK : android/app/build/outputs/apk/release/app-release.apk
+```
+
+**Analyser :** `docker run -d --name mobsf -p 8000:8000 opensecurity/mobile-security-framework-mobsf:latest`,
+puis http://localhost:8000 (identifiant `mobsf` / `mobsf`), **Upload & Analyze**, puis **PDF Report**.
+Les APK ne vont jamais dans le dépôt (`*.apk` est ignoré).
 
 ## À reprendre dans le vrai backend (A et B)
 
@@ -107,4 +135,3 @@ avant la confirmation. Il faut renvoyer la même session Stripe (une seule par r
 
 - Brancher la vraie API quand elle sera prête (`EXPO_PUBLIC_API_URL` vers le backend).
 - Écran gestionnaire : scanner le QR à l'entrée (`POST /qr/verify`, rôle gestionnaire).
-- Construire l'APK (`npx expo run:android`) et l'analyser avec **MobSF**.

@@ -27,6 +27,15 @@ jobs:
           path: npm-audit.json
       - name: Gate npm audit (HIGH et plus)
         run: npm audit --omit=dev --audit-level=high
+      - name: Resume npm audit
+        if: failure()
+        run: |
+          {
+            echo "## Gate npm audit : ECHEC"
+            echo "- Cause : une vulnerabilite HIGH ou CRITICAL a ete detectee, ou une etape a echoue."
+            echo "- Action : consulter le rapport rapport-npm-audit."
+            echo "- Correction : mettre a jour les dependances concernees et relancer le workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   osv-scanner:
     runs-on: ubuntu-latest
@@ -50,6 +59,15 @@ jobs:
         with:
           scan-args: |-
             --lockfile=package-lock.json
+      - name: Resume OSV-Scanner
+        if: failure()
+        run: |
+          {
+            echo "## Gate OSV-Scanner : ECHEC"
+            echo "- Cause : le scan a detecte des vulnerabilites ou une etape a echoue."
+            echo "- Action : consulter les logs OSV-Scanner et le rapport rapport-osv-scanner."
+            echo "- Correction : verifier les dependances concernees, appliquer les correctifs et relancer."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   trivy:
     runs-on: ubuntu-latest
@@ -80,21 +98,28 @@ jobs:
           name: rapport-trivy
           path: |
             trivy-vuln.json
-            trivy-config.json 
+            trivy-config.json
+      - name: Resume Trivy
+        if: failure()
+        run: |
+          {
+            echo "## Gate Trivy : ECHEC"
+            echo "- Cause : une vulnerabilite HIGH ou CRITICAL a ete detectee, ou une etape a echoue."
+            echo "- Action : consulter les logs Trivy et le rapport rapport-trivy."
+            echo "- Correction : corriger les vulnerabilites ou mauvaises configurations signalees."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   sbom:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: SBOM CycloneDX (dépendances)
+      - name: SBOM CycloneDX (dependances)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
           format: cyclonedx
           output: sbom.cdx.json
-
       - uses: actions/upload-artifact@v4
         if: always()
         with:

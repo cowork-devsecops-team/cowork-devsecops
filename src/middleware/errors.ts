@@ -26,7 +26,8 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(400).json({ error: { code: "validation_error", message: "Requete invalide" } });
     return;
   }
-  // A remplacer par le logger JSON de D
-  console.error(JSON.stringify({ level: "error", msg: "unhandled_error", detail: String(err) }));
+  // Le logger de requetes (pino-http) lit res.err et ecrit UNE ligne "request_failed"
+  // avec la stack trace, cote serveur uniquement. Le client ne recoit qu'un message generique.
+  res.err = err instanceof Error ? err : new Error(String(err));
   res.status(500).json({ error: { code: "internal_error", message: "Erreur interne" } });
 }

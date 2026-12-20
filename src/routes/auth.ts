@@ -1,97 +1,92 @@
-import { Router, Request, Response } from 'express';
-import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import crypto from 'crypto';
-import { config } from '../config';
-import { requireAuth, AuthRequest, AuthRole } from '../middleware/requireAuth';
+import { Router, Request, Response } from "express";
+import bcrypt from "bcryptjs";
+import jwt from "jsonwebtoken";
+import crypto from "crypto";
+import { config } from "../config";
+import { db, UserRow } from "../db";
+import { AppError } from "../middleware/errors";
+import { requireAuth, AuthRequest } from "../middleware/requireAuth";
+import { loginSchema, registerSchema } from "../schemas/auth";
 
 export const authRouter = Router();
 
-// Stockage en mémoire temporaire pour l'Étape 1 (sera remplacé par SQL en Étape 2)
-export interface UserRecord {
-  id: string;
-  email: string;
-  passwordHash: string;
-  role: AuthRole;
+const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString("hex"), 10);
+
+function toPublicUser(user: Pick<UserRow, "id" | "email" | "name" | "role">) {
+  return {
+    id: user.id,
+    email: user.email,
+    ...(user.name !== null ? { name: user.name } : {}),
+    role: user.role,
+  };
 }
 
-const users: UserRecord[] = [
-  {
+authRouter.post("/register", async (req: Request, res: Response) => {
+  const { email, password, name } = registerSchema.parse(req.body ?? {});
+
+  const newUser = {
     id: crypto.randomUUID(),
-    email: 'test@cowork.ma',
-    passwordHash: bcrypt.hashSync('Password123!', 10),
-    role: 'user',
-  },
-];
-
-// Hash factice généré au démarrage (aucun secret en dur) pour éviter l'énumération par temps de réponse
-const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString('hex'), 10);
-
-authRouter.post('/register', async (req: Request, res: Response) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const { email, password } = body;
-
-  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-    res.status(400).json({ error: 'Email et mot de passe requis' });
-    return;
-  }
-
-  const normalizedEmail = email.trim().toLowerCase();
-  const exists = users.find((u) => u.email === normalizedEmail);
-  if (exists) {
-    res.status(409).json({ error: 'Un compte existe déjà avec cet email' });
-    return;
-  }
-
-  const newUser: UserRecord = {
-    id: crypto.randomUUID(),
-    email: normalizedEmail,
+    email,
+    name: name && name.length > 0 ? name : null,
     passwordHash: await bcrypt.hash(password, 10),
-    role: 'user',
+    role: "user" as const,
   };
-  users.push(newUser);
 
-  res.status(201).json({ id: newUser.id, email: newUser.email, role: newUser.role });
+  try {
+    db.prepare(
+      "INSERT INTO users (id, email, name, password_hash, role) VALUES (?, ?, ?, ?, ?)"
+    ).run(newUser.id, newUser.email, newUser.name, newUser.passwordHash, newUser.role);
+  } catch (err: unknown) {
+    if (
+      typeof err === "object" &&
+      err !== null &&
+      "code" in err &&
+      err.code === "SQLITE_CONSTRAINT_UNIQUE"
+    ) {
+      throw new AppError(409, "email_exists", "Un compte existe déjà avec cet email");
+    }
+    throw err;
+  }
+
+  res.status(201).json(toPublicUser(newUser));
 });
 
-authRouter.post('/login', async (req: Request, res: Response) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const { email, password } = body;
+authRouter.post("/login", async (req: Request, res: Response) => {
+  const { email, password } = loginSchema.parse(req.body ?? {});
 
-  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-    res.status(400).json({ error: 'Email et mot de passe requis' });
-    return;
-  }
+  const user = db
+    .prepare(
+      "SELECT id, email, name, password_hash AS passwordHash, role FROM users WHERE email = ?"
+    )
+    .get(email) as UserRow | undefined;
 
-  const normalizedEmail = email.trim().toLowerCase();
-  const user = users.find((u) => u.email === normalizedEmail);
-
-  // REMÉDIATION : comparaison bcrypt systématique + message d'erreur identique (anti-énumération)
   const hashToCompare = user ? user.passwordHash : DUMMY_PASSWORD_HASH;
   const isPasswordValid = await bcrypt.compare(password, hashToCompare);
 
   if (!user || !isPasswordValid) {
-    res.status(401).json({ error: 'Identifiants invalides' });
-    return;
+    throw new AppError(401, "invalid_credentials", "Identifiants invalides");
   }
 
   const token = jwt.sign(
     { sub: user.id, role: user.role },
     config.jwtSecret,
-    { algorithm: 'HS256', expiresIn: '1h' }
+    { algorithm: "HS256", expiresIn: "1h" }
   );
 
   res.status(200).json({
     token,
-    user: { id: user.id, email: user.email, role: user.role },
+    user: toPublicUser(user),
   });
 });
 
-authRouter.get('/me', requireAuth, (req: AuthRequest, res: Response) => {
-  const user = users.find((u) => u.id === req.userId);
+authRouter.get("/me", requireAuth, (req: AuthRequest, res: Response) => {
+  const user = db
+    .prepare("SELECT id, email, name, role FROM users WHERE id = ?")
+    .get(req.userId) as Omit<UserRow, "passwordHash"> | undefined;
+
   if (!user) {
-    res.status(404).json({ error: 'Utilisateur introuvable' });
-    return;
+    throw new AppError(404, "not_found", "Utilisateur introuvable");
   }
-  res.json({ id: user.id, email: user.email, role: user.role });
+
+  res.status(200).json(toPublicUser(user));
 });

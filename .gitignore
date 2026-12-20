@@ -225,3 +225,15 @@ coverage/
 .env
 *.log
 *.sqlite*
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+# Terraform : etat et variables (peuvent contenir des secrets)
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+.terraform/
+crash.log

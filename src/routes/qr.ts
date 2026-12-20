@@ -55,7 +55,7 @@ export function createQrRouter(options: {
     }
     // Anti-rejeu : marque le jeton uniquement apres validation
     // cryptographique et temporelle reussies.
-    const firstUse = await scanStore.markUsed(result.payload.jti);
+    const firstUse = await scanStore.markUsed(result.payload.jti, result.payload.bid);
     if (!firstUse) {
       res.json({ valid: false, reason: "already_used" });
       return;

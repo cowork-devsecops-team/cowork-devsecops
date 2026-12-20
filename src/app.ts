@@ -33,6 +33,10 @@ export function createApp(deps: AppDependencies = {}) {
   const spaces = new InMemorySpacesRepository();
   const scanStore = deps.scanStore ?? new InMemoryScanStore();
   app.disable("x-powered-by");
+  // Proxy de confiance : posé AVANT les middlewares de limitation de débit pour
+  // que req.ip reflète le client réel derrière le reverse proxy (TRUST_PROXY).
+  // 0 par défaut : comportement local inchangé quand aucun proxy n'est devant.
+  app.set("trust proxy", config.trustProxy);
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins }));
   app.use(express.json({ limit: "100kb" }));

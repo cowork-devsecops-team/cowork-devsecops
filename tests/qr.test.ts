@@ -40,8 +40,8 @@ describe("QR signe", () => {
     const store = new InMemoryScanStore();
     const res = verifyQr(signQr(slot, KEY), KEY, NOW + 10);
     if (!res.ok) throw new Error("QR devrait etre valide");
-    expect(await store.markUsed(res.payload.jti)).toBe(true);
-    expect(await store.markUsed(res.payload.jti)).toBe(false);
+    expect(await store.markUsed(res.payload.jti, res.payload.bid)).toBe(true);
+    expect(await store.markUsed(res.payload.jti, res.payload.bid)).toBe(false);
   });
 
   // --- Validation de jti ---
@@ -88,11 +88,11 @@ describe("QR signe", () => {
     const r1 = verifyQr(t1, KEY, NOW + 10);
     const r2 = verifyQr(t2, KEY, NOW + 10);
     if (!r1.ok || !r2.ok) throw new Error("Les deux tokens devraient etre valides");
-    expect(await store.markUsed(r1.payload.jti)).toBe(true);
-    expect(await store.markUsed(r2.payload.jti)).toBe(true);
+    expect(await store.markUsed(r1.payload.jti, r1.payload.bid)).toBe(true);
+    expect(await store.markUsed(r2.payload.jti, r2.payload.bid)).toBe(true);
     // Rejeu de chacun bloque
-    expect(await store.markUsed(r1.payload.jti)).toBe(false);
-    expect(await store.markUsed(r2.payload.jti)).toBe(false);
+    expect(await store.markUsed(r1.payload.jti, r1.payload.bid)).toBe(false);
+    expect(await store.markUsed(r2.payload.jti, r2.payload.bid)).toBe(false);
   });
 });
 

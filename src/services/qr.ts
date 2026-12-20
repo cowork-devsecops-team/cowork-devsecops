@@ -52,12 +52,14 @@ export function verifyQr(token: string, key: string, nowSec = Math.floor(Date.no
 // En production : table qr_scans avec contrainte UNIQUE sur jti (voir schema de C).
 export interface ScanStore {
   /** Renvoie true si c'est la premiere utilisation de ce jeton. */
-  markUsed(jti: string): Promise<boolean>;
+  markUsed(jti: string, bookingId: string): Promise<boolean>;
 }
 
 export class InMemoryScanStore implements ScanStore {
   private readonly used = new Set<string>();
-  async markUsed(jti: string): Promise<boolean> {
+  // bookingId ignoré intentionnellement : non nécessaire pour le stockage en mémoire.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  async markUsed(jti: string, _bookingId: string): Promise<boolean> {
     if (this.used.has(jti)) return false;
     this.used.add(jti);
     return true;

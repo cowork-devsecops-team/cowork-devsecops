@@ -227,3 +227,8 @@ coverage/
 
 # Generated API documentation
 /redoc-static.html
+
+# Local evidence and generated security reports
+preuves/
+semgrep.sarif
+.cowork-test-pg.env

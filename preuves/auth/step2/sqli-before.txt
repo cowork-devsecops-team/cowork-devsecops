@@ -1,0 +1,4 @@
+{"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJiNjQ5YmEwYS1kZjJjLTRiOGItODEzOC0xN2EwODEyMmEzZGUiLCJyb2xlIjoidXNlciIsImlhdCI6MTc5Nzc1MjI2NSwiZXhwIjoxNzk3NzU1ODY1fQ.KD3jrH5czhbRRKF6Cnu_qi0UtUkz0PBUqbyp28xL5OU","user":{"id":"b649ba0a-df2c-4b8b-8138-17a08122a3de","email":"test@cowork.ma","name":"Compte Demo","role":"user"}}
+HTTP 200
+{"error":{"code":"internal_error","message":"Erreur interne"}}
+HTTP 500

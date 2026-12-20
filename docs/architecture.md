@@ -1,42 +1,22 @@
 # Architecture CoWork
 
-## 1. Schema applicatif (flux a valider avec le role A)
+## 1. Schéma applicatif (flux à valider avec le rôle A)
 
 ```mermaid
 flowchart LR
-  Web["Front web React"] -->|"HTTPS + JWT"| API["API Express"]
-  Mobile["App mobile React Native"] -->|"HTTPS + JWT"| API
+  WEB["React web"] -->|"JWT accès en mémoire, refresh en cookie HttpOnly"| API["API Express"]
+  MOB["Application mobile"] -->|"HTTPS, jeton en stockage sécurisé"| API
+  STRIPE["Stripe"] -->|"webhook signé, anti-rejeu, idempotence"| API
   API -->|"SQL, compte cowork_app"| DB[("PostgreSQL")]
-  API -->|"Checkout sandbox"| Stripe["Stripe sandbox"]
-  Stripe -->|"Webhook signe"| API
-  API -->|"logs JSON, metriques"| Obs["Prometheus, Grafana, Loki"]
+  API -->|"logs JSON sur stdout"| LOKI["Loki"]
+  PROM["Prometheus"] -->|"scrape /metrics"| API
+  PROM --> GRAF["Grafana"]
+  LOKI --> GRAF
 ```
 
-## 2. Schema cloud (AWS eu-west-3, cible)
+## 2. Schéma cloud (AWS eu-west-3, cible)
 
-Dans `infra/main.tf` aujourd'hui : KMS, ECR, Secrets Manager. Le reste est la cible.
-
-```mermaid
-flowchart TB
-  Internet(("Internet")) -->|"HTTPS, TLS 1.2 minimum"| LB["Load balancer (cible)"]
-  subgraph VPC["VPC (cible)"]
-    subgraph Pub["Sous-reseau public"]
-      LB
-    end
-    subgraph Priv["Sous-reseaux prives"]
-      API["Conteneur API, non root, lecture seule"]
-      DB[("PostgreSQL, connexion chiffree")]
-    end
-  end
-  LB --> API
-  API -->|"cowork_app, droits minimaux"| DB
-  ECR["ECR cowork-api, scan a chaque push"] -.->|"image"| API
-  SM["Secrets Manager : postgres, app-db, qr-signing-key"] -.->|"secrets au demarrage"| API
-  KMS["Cle KMS alias/cowork"] -.->|"chiffre"| SM
-  KMS -.->|"chiffre"| ECR
-  S3["Bucket S3 etat Terraform, chiffre (bootstrap)"] -.- KMS
-```
-## Schéma cloud
+Légende : vert = défini dans le code Terraform (non déployé faute de compte AWS) ; jaune en pointillés = cible.
 
 ```mermaid
 flowchart TB
@@ -73,21 +53,7 @@ flowchart TB
   class WAF,ALB,NAT,VPCE,OBS,DB target
 ```
 
-## Schéma applicatif
-
-```mermaid
-flowchart LR
-  WEB["React web"] -->|"JWT accès en mémoire, refresh en cookie HttpOnly"| API["API Express"]
-  MOB["Application mobile"] -->|"HTTPS, jeton en stockage sécurisé"| API
-  STRIPE["Stripe"] -->|"webhook signé, anti-rejeu, idempotence"| API
-  API -->|"SQL, compte cowork_app"| DB[("PostgreSQL")]
-  API -->|"logs JSON sur stdout"| LOKI["Loki"]
-  PROM["Prometheus"] -->|"scrape /metrics"| API
-  PROM --> GRAF["Grafana"]
-  LOKI --> GRAF
-```
-
-## Choix et limites
+## 3. Choix et limites
 
 **Déjà dans le code** : clé KMS (`alias/cowork`), dépôt ECR chiffré avec scan à chaque push, Secrets Manager (postgres, app-db, qr-signing-key, jwt-signing-key, jwt-refresh-secret, stripe-api-key, stripe-webhook-secret), compte SQL `cowork_app` à droits minimaux, conteneur API non-root en lecture seule, backend S3 chiffré avec `use_lockfile` (déclaré, non appliqué), gates CI (Trivy, gitleaks, OSV-Scanner).
 

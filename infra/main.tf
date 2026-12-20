@@ -65,3 +65,23 @@ resource "aws_secretsmanager_secret" "qr_signing_key" {
   name       = "cowork/qr-signing-key"
   kms_key_id = aws_kms_key.cowork.arn
 }
+
+resource "aws_secretsmanager_secret" "jwt_signing_key" {
+  name       = "cowork/jwt-signing-key"
+  kms_key_id = aws_kms_key.cowork.arn
+}
+
+resource "aws_secretsmanager_secret" "jwt_refresh_secret" {
+  name       = "cowork/jwt-refresh-secret"
+  kms_key_id = aws_kms_key.cowork.arn
+}
+
+resource "aws_secretsmanager_secret" "stripe_api_key" {
+  name       = "cowork/stripe-api-key"
+  kms_key_id = aws_kms_key.cowork.arn
+}
+
+resource "aws_secretsmanager_secret" "stripe_webhook_secret" {
+  name       = "cowork/stripe-webhook-secret"
+  kms_key_id = aws_kms_key.cowork.arn
+}

@@ -1,4 +1,4 @@
-# SAST (pratique Tier 1 n.6). NON TESTE localement : verifier au premier run.
+# SAST (pratique Tier 1 n.6)
 name: SAST
 
 on:
@@ -25,6 +25,15 @@ jobs:
         with:
           name: semgrep-sarif
           path: semgrep.sarif
+      - name: Resume SAST Semgrep
+        if: failure()
+        run: |
+          {
+            echo "## SAST Semgrep : ECHEC"
+            echo "- Cause possible : Semgrep a detecte un probleme de securite ou une etape du scan a echoue."
+            echo "- Action : consulter les logs de l'etape Semgrep et l'artefact semgrep-sarif."
+            echo "- Correction : analyser les alertes, corriger le code, puis relancer le workflow."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   codeql:
     name: sast-codeql
@@ -35,3 +44,12 @@ jobs:
         with:
           languages: javascript-typescript
       - uses: github/codeql-action/analyze@v3
+      - name: Resume SAST CodeQL
+        if: failure()
+        run: |
+          {
+            echo "## SAST CodeQL : ECHEC"
+            echo "- Cause possible : l'initialisation ou l'analyse CodeQL a echoue."
+            echo "- Action : consulter les logs des etapes CodeQL."
+            echo "- Correction : corriger la configuration ou le code signale, puis relancer le workflow."
+          } >> "$GITHUB_STEP_SUMMARY"

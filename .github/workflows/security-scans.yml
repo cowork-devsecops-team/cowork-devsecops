@@ -125,3 +125,20 @@ jobs:
         with:
           name: sbom-cyclonedx
           path: sbom.cdx.json
+
+  image-scan:
+    name: image-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image
+        run: docker build -t cowork-api:${{ github.sha }} .
+      - name: Trivy - image Docker
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: cowork-api:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: 1
+

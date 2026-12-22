@@ -59,18 +59,42 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - name: Scan de secrets (gitleaks)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          PUSH_HEAD_SHA: ${{ github.sha }}
         run: |
-          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz | tar -xz gitleaks
-          ./gitleaks detect --source . --redact -v
+          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz gitleaks
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            RANGE="${PR_BASE_SHA}..${PR_HEAD_SHA}"
+          else
+            if [ -z "$PUSH_BEFORE_SHA" ] || [[ "$PUSH_BEFORE_SHA" =~ ^0+$ ]]; then
+              echo "Impossible de déterminer le commit précédent du push."
+              exit 2
+            fi
+            RANGE="${PUSH_BEFORE_SHA}..${PUSH_HEAD_SHA}"
+          fi
+
+          echo "Analyse Gitleaks de la plage : $RANGE"
+
+          ./gitleaks detect \
+            --source . \
+            --log-opts="$RANGE" \
+            --redact \
+            --exit-code 1
+
       - name: Resume Gitleaks
         if: failure()
         run: |
           {
             echo "## Gate Secrets : ECHEC"
-            echo "- Cause : Gitleaks a detecte un secret potentiel ou le scan a echoue."
-            echo "- Action : consulter les logs Gitleaks."
-            echo "- Correction : verifier le resultat, retirer tout secret expose et le renouveler si necessaire."
+            echo "- Cause : Gitleaks a detecte un secret dans les commits analyses ou le scan a echoue."
+            echo "- Correction : verifier le finding et revoquer tout secret reel."
           } >> "$GITHUB_STEP_SUMMARY"
 
   openapi-lint:

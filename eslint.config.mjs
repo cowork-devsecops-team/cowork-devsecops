@@ -12,4 +12,9 @@ export default [
     languageOptions: { sourceType: "commonjs", globals: { module: "writable", require: "readonly", process: "readonly" } },
     rules: { "@typescript-eslint/no-require-imports": "off" },
   },
+  {
+    // Code des noeuds n8n : variables fournies par n8n ($input, $, $json).
+    files: ["ai/n8n/code/**/*.js"],
+    languageOptions: { sourceType: "script", parserOptions: { ecmaFeatures: { globalReturn: true } }, globals: { $input: "readonly", $: "readonly", $json: "readonly", URL: "readonly" } },
+  },
 ];

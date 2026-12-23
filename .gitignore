@@ -229,6 +229,12 @@ coverage/
 zap/
 zap-local/
 
+# Module IA (n8n) : rapports a trier et resultats generes en local
+ai/n8n/rapports/*
+!ai/n8n/rapports/.gitkeep
+ai/n8n/resultats/*
+!ai/n8n/resultats/.gitkeep
+
 # Terraform
 *.tfstate
 *.tfstate.*

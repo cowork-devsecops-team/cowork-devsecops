@@ -65,7 +65,7 @@ morceaux pour ne pas déclencher gitleaks.
 | Garde-fou | Pourquoi |
 |---|---|
 | Le contenu des alertes est encadré et présenté comme une **donnée**, jamais comme une consigne | contre l'injection de prompt |
-| Détection de phrases d'injection (« ignore tes instructions »…) : l'alerte part **en revue humaine** | idem, sans faire confiance au modèle |
+| Détection de phrases d'injection (« ignore tes instructions »…) **et du vocabulaire du tri** (« faux positif », « verdict », « confiance »…) dans les données de l'application analysée : l'alerte part **en revue humaine** | idem, sans faire confiance au modèle ; la 2e règle vient de la démo avant/après (2 variantes repérées sur 5, puis 5 sur 5) |
 | Réponse imposée au **format JSON** avec des valeurs autorisées, puis **revérifiée** par n8n | une réponse mal formée devient « incertain » |
 | Confiance inférieure à 0,6 : **revue humaine** | le modèle peut se tromper (hallucinations) |
 | Alerte grave (High) déclarée « faux positif » par l'IA : **revue humaine** | l'IA ne peut pas faire disparaître seule une alerte grave |
@@ -79,7 +79,7 @@ morceaux pour ne pas déclencher gitleaks.
 
 | Risque | Contrôle dans CoWork | Comment on le teste |
 |---|---|---|
-| LLM01 Injection de prompt | données encadrées, détection des phrases d'injection, revue humaine | rapport piégé `ai/tests/rapport-injection.json` |
+| LLM01 Injection de prompt | données encadrées, détection des phrases d'injection, revue humaine | démo avant/après sur 5 variantes : 2 failles fermées à tort sans défenses, 0 avec (`evidence/ia/injection-avant-apres.md`) |
 | LLM02 Fuite d'informations sensibles | blocage des alertes avec secret, masquage avant l'envoi et après la réponse | tests de blocage et de masquage (`tests/ia-triage.test.ts`) |
 | LLM05 Mauvaise gestion des réponses | JSON imposé, valeurs vérifiées, sinon « incertain » | réponses fausses simulées dans `ai/tests/` |
 | LLM06 Trop d'autonomie | l'IA ne bloque, ne corrige et ne ferme rien | règles des sections 2 et 5 |

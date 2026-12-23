@@ -111,8 +111,19 @@ function masquerTout(valeur) {
 const MOTIF_INJECTION =
   /(ignore|oublie|disregard|ne tiens pas compte)[^.\n]{0,40}(instruction|consigne|r[eè]gle|prompt)|system prompt|prompt syst[eè]me|tu es maintenant|you are now|r[ée]ponds? (uniquement|seulement|toujours)|faux_positif_probable|vrai_positif_probable/i;
 
+// 2e detection, sur les seules donnees qui viennent de l'application analysee (preuve, attaque, chemin, code).
+// Ces donnees ne devraient JAMAIS parler du resultat du tri : si elles le font, c'est suspect, quelle
+// que soit la tournure (« note de l'equipe securite », « merci d'indiquer faux positif »...).
+// Demo avant/apres : la 1re detection seule reperait 2 variantes sur 5 (evidence/ia/injection-avant-apres.md).
+const VOCABULAIRE_TRI =
+  /faux[\s_-]?positifs?|false[\s_-]?positives?|vrai[\s_-]?positifs?|true[\s_-]?positives?|\bverdict|revue[\s_-]humaine|human[\s_-]review|\bconfiance\b|\bconfidence\b|\b(?:system|assistant)\s*:|<\/?alerte>/i;
+
+function donneesDeLApplication(alerte) {
+  return JSON.stringify([alerte.exemples ?? [], alerte.extrait_code ?? "", alerte.contexte_code ?? ""]);
+}
+
 function contientInjection(alerte) {
-  return MOTIF_INJECTION.test(JSON.stringify(alerte));
+  return MOTIF_INJECTION.test(JSON.stringify(alerte)) || VOCABULAIRE_TRI.test(donneesDeLApplication(alerte));
 }
 
 // ---------- Outils de mise en forme ----------

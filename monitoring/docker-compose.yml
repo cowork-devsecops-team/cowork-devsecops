@@ -1,0 +1,41 @@
+# Supervision locale de l'API CoWork (role D) : Prometheus + Grafana.
+# Mode d'emploi : monitoring/README.md
+name: cowork-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0 # version figee, jamais "latest"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090" # accessible seulement depuis ce PC
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # pour joindre l'API lancee sur le PC (Windows, Mac, Linux)
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    depends_on:
+      - prometheus
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Definir GRAFANA_ADMIN_PASSWORD dans monitoring/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3001:3000" # 3001 sur le PC, car l'API utilise deja 3000
+    restart: unless-stopped
+
+volumes:
+  prometheus-data:
+  grafana-data:

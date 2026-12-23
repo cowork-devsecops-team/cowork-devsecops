@@ -22,10 +22,12 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
     return;
   }
+
   if (err instanceof ZodError) {
     res.status(400).json({ error: { code: "validation_error", message: "Requete invalide" } });
     return;
   }
+
   // Erreur de parsing JSON émise par body-parser (express.json).
   // err.type === "entity.parse.failed" et err.status === 400.
   if (
@@ -37,7 +39,9 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(400).json({ error: { code: "validation_error", message: "Requete invalide" } });
     return;
   }
-  // A remplacer par le logger JSON de D
-  console.error(JSON.stringify({ level: "error", msg: "unhandled_error", detail: String(err) }));
+
+  // Le logger pino-http utilise res.err pour journaliser l'erreur côté serveur.
+  // Le client ne reçoit jamais la stack trace.
+  res.err = err instanceof Error ? err : new Error(String(err));
   res.status(500).json({ error: { code: "internal_error", message: "Erreur interne" } });
 }

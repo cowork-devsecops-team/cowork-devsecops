@@ -5,6 +5,7 @@ import * as path from "node:path";
 import * as tls from "node:tls";
 
 const VALID_KEY = "une-cle-suffisamment-longue-pour-la-prod-00";
+const VALID_METRICS_TOKEN = "m".repeat(32); // factice, tests uniquement
 const SHORT_KEY = "trop-courte";
 const VALID_DB_URL = "postgresql://cowork_app:secret@localhost:5432/cowork";
 const BASE_ENV = { NODE_ENV: "development", QR_SIGNING_KEY: VALID_KEY };
@@ -65,13 +66,18 @@ describe("schéma Zod de QR_SIGNING_KEY (validation réelle)", () => {
 
   it("refuse la clé d'exemple en production", () => {
     expect(() =>
-      loadConfig({ NODE_ENV: "production", QR_SIGNING_KEY: EXAMPLE_QR_KEY }),
+      loadConfig({ NODE_ENV: "production", METRICS_TOKEN: VALID_METRICS_TOKEN, QR_SIGNING_KEY: EXAMPLE_QR_KEY }),
     ).toThrow();
   });
 
-  it("accepte une clé valide en production avec DATABASE_URL", () => {
+  it("refuse la production sans METRICS_TOKEN", () => {
     expect(() =>
       loadConfig({ NODE_ENV: "production", QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: VALID_DB_URL }),
+    ).toThrow();
+  });
+  it("accepte une clé valide en production avec DATABASE_URL", () => {
+    expect(() =>
+      loadConfig({ NODE_ENV: "production", METRICS_TOKEN: VALID_METRICS_TOKEN, QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: VALID_DB_URL }),
     ).not.toThrow();
   });
 
@@ -136,25 +142,25 @@ describe("DATABASE_URL — validation et fail-closed production", () => {
 
   it("refuse en production si DATABASE_URL est absente", () => {
     expect(() =>
-      loadConfig({ NODE_ENV: "production", QR_SIGNING_KEY: VALID_KEY }),
+      loadConfig({ NODE_ENV: "production", METRICS_TOKEN: VALID_METRICS_TOKEN, QR_SIGNING_KEY: VALID_KEY }),
     ).toThrow();
   });
 
   it("refuse en production si DATABASE_URL n'est pas une URL postgres valide", () => {
     expect(() =>
-      loadConfig({ NODE_ENV: "production", QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: "mysql://host/db" }),
+      loadConfig({ NODE_ENV: "production", METRICS_TOKEN: VALID_METRICS_TOKEN, QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: "mysql://host/db" }),
     ).toThrow();
   });
 
   it("accepte en production avec une DATABASE_URL postgres:// valide", () => {
     expect(() =>
-      loadConfig({ NODE_ENV: "production", QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: "postgres://user:pw@host:5432/db" }),
+      loadConfig({ NODE_ENV: "production", METRICS_TOKEN: VALID_METRICS_TOKEN, QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: "postgres://user:pw@host:5432/db" }),
     ).not.toThrow();
   });
 
   it("accepte en production avec une DATABASE_URL postgresql:// valide", () => {
     expect(() =>
-      loadConfig({ NODE_ENV: "production", QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: VALID_DB_URL }),
+      loadConfig({ NODE_ENV: "production", METRICS_TOKEN: VALID_METRICS_TOKEN, QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: VALID_DB_URL }),
     ).not.toThrow();
   });
 

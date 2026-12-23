@@ -228,7 +228,14 @@ coverage/
 # Generated API documentation
 /redoc-static.html
 
-# Local evidence and generated security reports
-preuves/
+# Local security reports and test environment
 semgrep.sarif
 .cowork-test-pg.env
+
+# Terraform : state and variables (may contain secrets)
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+.terraform/
+crash.log

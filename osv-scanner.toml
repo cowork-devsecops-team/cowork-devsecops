@@ -1,0 +1,28 @@
+# Risques acceptes : dependances de developpement uniquement (absentes de l'image,
+# npm prune --omit=dev), severite Medium, correctif = changement de version majeure.
+# A reexaminer avant la date indiquee.
+
+[[IgnoredVulns]]
+id = "GHSA-3g3m-2fjr-6pw4"
+ignoreUntil = 2027-03-19
+reason = "glob, dev uniquement, Medium, correctif en version majeure"
+
+[[IgnoredVulns]]
+id = "GHSA-c6wh-w8c3-cv3g"
+ignoreUntil = 2027-03-19
+reason = "glob, dev uniquement, Medium, correctif en version majeure"
+
+[[IgnoredVulns]]
+id = "GHSA-qxr8-q827-836c"
+ignoreUntil = 2027-03-19
+reason = "glob, dev uniquement, Medium, correctif en version majeure"
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-19
+reason = "minimatch, dev uniquement, Medium, correctif en version majeure"
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-03-19
+reason = "minimatch, dev uniquement, Medium, correctif en version majeure"

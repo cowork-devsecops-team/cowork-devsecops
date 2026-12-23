@@ -4,7 +4,7 @@
 
 variable "allowed_cidr" {
   type        = string
-  description = "Adresse IPv4 autorisee a joindre l'API, au format /32."
+  description = "Adresse IPv4 autorisee a joindre l'API, au format x.x.x.x/32"
 
   validation {
     condition = (
@@ -30,22 +30,22 @@ data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
 }
 
-# HTTPS sortant necessaire a SSM et aux telechargements.
-# Exception a reexaminer avec des VPC Endpoints.
-#trivy:ignore:AVD-AWS-0104
 resource "aws_security_group" "staging" {
   name        = "cowork-staging"
   description = "API CoWork en staging"
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
-    description = "API, depuis une seule adresse autorisee"
+    description = "API, depuis une seule adresse IPv4 autorisee"
     from_port   = 3000
     to_port     = 3000
     protocol    = "tcp"
     cidr_blocks = [var.allowed_cidr]
   }
 
+  # Sortie HTTPS necessaire pour SSM, ECR et les mises a jour.
+  # Exception locale pour cette sortie HTTPS publique.
+  #trivy:ignore:AVD-AWS-0104
   egress {
     description = "HTTPS sortant"
     from_port   = 443
@@ -73,6 +73,36 @@ resource "aws_iam_role_policy_attachment" "ssm" {
   policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
 }
 
+resource "aws_iam_role_policy_attachment" "ecr" {
+  role       = aws_iam_role.staging.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly"
+}
+
+resource "aws_iam_role_policy" "secrets" {
+  name = "cowork-staging-secrets"
+  role = aws_iam_role.staging.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = "secretsmanager:GetSecretValue"
+        Resource = [
+          aws_secretsmanager_secret.postgres_password.arn,
+          aws_secretsmanager_secret.app_db_password.arn,
+          aws_secretsmanager_secret.qr_signing_key.arn
+        ]
+      },
+      {
+        Effect   = "Allow"
+        Action   = "kms:Decrypt"
+        Resource = aws_kms_key.cowork.arn
+      }
+    ]
+  })
+}
+
 resource "aws_iam_instance_profile" "staging" {
   name = "cowork-staging"
   role = aws_iam_role.staging.name
@@ -97,8 +127,37 @@ resource "aws_instance" "staging" {
 
   user_data = <<-EOT
     #!/bin/bash
-    dnf install -y docker
+    set -euo pipefail
+
+    dnf install -y docker curl
     systemctl enable --now docker
+
+    # Installation officielle de AWS CLI v2
+    curl -fsSL https://awscli.amazonaws.com/v2/install.sh | bash -s -- --system
+    aws --version
+
+    # Installation de Docker Compose v2.29.7
+    mkdir -p /usr/local/lib/docker/cli-plugins
+    cd /usr/local/lib/docker/cli-plugins
+
+    url=https://github.com/docker/compose/releases/download/v2.29.7/docker-compose-linux-x86_64
+
+    curl -fsSLO "$url"
+    curl -fsSLO "$url.sha256"
+
+    expected="$(awk '{print $1}' docker-compose-linux-x86_64.sha256)"
+
+    if ! [[ "$expected" =~ ^[[:xdigit:]]{64}$ ]]; then
+      echo "Checksum SHA-256 invalide"
+      exit 1
+    fi
+
+    printf '%s  %s\n' "$expected" docker-compose-linux-x86_64 | sha256sum -c -
+
+    mv docker-compose-linux-x86_64 docker-compose
+    chmod +x docker-compose
+
+    docker compose version
   EOT
 
   tags = {
@@ -107,6 +166,6 @@ resource "aws_instance" "staging" {
 }
 
 output "staging_ip" {
-  value = aws_instance.staging.public_ip
+  description = "Adresse IPv4 publique de l'instance staging"
+  value       = aws_instance.staging.public_ip
 }
-

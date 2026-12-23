@@ -1,0 +1,48 @@
+# CoWork - environnement local : `docker compose up --build`
+# Les secrets viennent du fichier .env (non versionné, voir .env.example).
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cowork}
+      POSTGRES_USER: ${POSTGRES_USER:-cowork_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD manquant dans .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    ports:
+       - "127.0.0.1:5433:5432"   # local uniquement, jamais exposé au réseau
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: 3000
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8081}
+      QR_SIGNING_KEY: ${QR_SIGNING_KEY:?QR_SIGNING_KEY manquant dans .env}
+      # Pas encore utilisée par l'API : prête pour quand la base sera branchée
+      DATABASE_URL: postgres://cowork_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-cowork}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:

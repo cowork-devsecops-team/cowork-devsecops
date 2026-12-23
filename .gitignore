@@ -152,6 +152,8 @@ activemq-data/
 # Environments
 .env
 .envrc
+# Fichier d'environnement local des tests d'integration PostgreSQL (URL de test ephemere)
+.cowork-test-pg.env
 .venv
 env/
 venv/
@@ -227,3 +229,17 @@ coverage/
 
 # Generated API documentation
 /redoc-static.html
+
+# Rapports ZAP (DAST) generes en local et en CI
+zap/
+zap-local/
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# Terraform : etat et variables (peuvent contenir des secrets)
+*.tfvars
+*.tfvars.json
+crash.log

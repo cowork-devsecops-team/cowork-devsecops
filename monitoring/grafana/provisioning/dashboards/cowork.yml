@@ -1,0 +1,10 @@
+# Grafana charge automatiquement les tableaux de bord du dossier grafana/dashboards.
+apiVersion: 1
+providers:
+  - name: cowork
+    folder: CoWork
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

@@ -65,7 +65,7 @@ describe("schéma Zod de QR_SIGNING_KEY (validation réelle)", () => {
 
   it("accepte une clé valide en production", () => {
     expect(() =>
-      loadConfig({ NODE_ENV: "production", QR_SIGNING_KEY: VALID_KEY }),
+      loadConfig({ NODE_ENV: "production", QR_SIGNING_KEY: VALID_KEY, METRICS_TOKEN: "m".repeat(40) }),
     ).not.toThrow();
   });
 

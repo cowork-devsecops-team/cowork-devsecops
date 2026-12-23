@@ -11,7 +11,8 @@ function luhnValide(chiffres) {
   let somme = 0;
   let double = false;
   for (let i = chiffres.length - 1; i >= 0; i--) {
-    let n = Number(chiffres[i]);
+    let n = parseInt(chiffres[i], 10);
+if (Number.isNaN(n)) return false;
     if (double) {
       n *= 2;
       if (n > 9) n -= 9;

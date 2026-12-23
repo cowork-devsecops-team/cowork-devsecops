@@ -1,7 +1,7 @@
 /**
  * Tests d'intégration — PgScanStore avec PostgreSQL réel.
  *
- * Base : conteneur cowork-test-pg (port 5433), schéma provisoire (docker/test-pg/init.sql).
+ * Base : conteneur cowork-test-pg (port 5433), schéma officiel db/init/01-schema.sql + fixture de test docker/test-pg/02-test-fixture.sql.
  * Rôle testé : cowork_app (INSERT + SELECT sur qr_scans, sans UPDATE ni DELETE).
  *
  * Chaque cas utilise une connexion indépendante via pool.query() :
@@ -44,7 +44,7 @@ if (!DATABASE_URL) {
   );
 }
 
-// UUID de booking inséré comme fixture dans beforeAll.
+// UUID de booking (réservation de test) semé par docker/test-pg/02-test-fixture.sql.
 const BOOKING_ID = "44444444-4444-4444-8444-444444444444";
 // UUID inexistant : aucun booking avec cet identifiant n'est inséré.
 const UNKNOWN_BOOKING_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff";
@@ -62,12 +62,6 @@ let pool: Pool;
 maybeDescribe("PgScanStore — intégration PostgreSQL réelle", () => {
   beforeAll(async () => {
     pool = new Pool({ connectionString: DATABASE_URL as string });
-    // Insertion du booking de test (fixture partagée par les cas 1–3).
-    // ON CONFLICT DO NOTHING : idempotent si le booking existe déjà.
-    await pool.query(
-      "INSERT INTO bookings (id) VALUES ($1) ON CONFLICT DO NOTHING",
-      [BOOKING_ID],
-    );
   });
 
   afterAll(async () => {

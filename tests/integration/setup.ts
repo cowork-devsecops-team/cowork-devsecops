@@ -8,7 +8,7 @@
  * temporaire d'initialisation de l'image Docker, alors que le port TCP 5432 du
  * conteneur n'écoute pas encore. L'attente utilise donc une véritable
  * connexion applicative (rôle cowork_app, port hôte 5433) jusqu'à succès :
- * cela garantit à la fois que le serveur final écoute et que init.sql
+ * cela garantit à la fois que le serveur final écoute et que 01-schema.sql puis 02-test-fixture.sql
  * (rôle, tables, permissions) a bien été exécuté.
  *
  * Le conteneur est nommé cowork-test-pg : teardown.ts le supprime
@@ -25,8 +25,10 @@ const HOST_PORT = "5433";
 const DB_NAME = "cowork_test";
 const SUPERUSER = "cowork_su";
 const SUPERUSER_PWD = "cowork_su_test_pwd";
-// Chemin absolu vers le script SQL d'initialisation du schéma provisoire.
-const INIT_SQL = path.resolve(__dirname, "../../docker/test-pg/init.sql");
+// Schéma officiel du projet (rôle C), monté tel quel dans le conteneur de test.
+const SCHEMA_SQL = path.resolve(__dirname, "../../db/init/01-schema.sql");
+// Initialisation test uniquement : rôle applicatif minimal + fixture QR.
+const FIXTURE_SQL = path.resolve(__dirname, "../../docker/test-pg/02-test-fixture.sql");
 // Fichier temporaire utilisé pour transmettre l'URL aux workers Jest.
 export const ENV_FILE = path.resolve(__dirname, "../../.cowork-test-pg.env");
 // URL de connexion du rôle applicatif, lue par les tests.
@@ -53,7 +55,7 @@ function sleepSync(ms: number): void {
 
 /**
  * Attend que la connexion applicative (cowork_app, port hôte) réusse.
- * Retry jusqu'à timeout : couvre l'initdb, l'exécution d'init.sql et le
+ * Retry jusqu'à timeout : couvre l'initdb, l'exécution de 01-schema.sql puis 02-test-fixture.sql et le
  * redémarrage final du serveur.
  */
 async function waitForApp(url: string, timeoutMs = 60000): Promise<void> {
@@ -83,7 +85,7 @@ export default async function globalSetup(): Promise<void> {
   spawnSync(`docker rm -f ${CONTAINER_NAME}`, { shell: true });
 
   // Démarrage du conteneur éphémère.
-  // -v monte init.sql dans /docker-entrypoint-initdb.d/ :
+  // Montages ordonnés par nom : schéma officiel (01) puis fixture de test (02).
   //   PostgreSQL l'exécute automatiquement lors du premier démarrage.
   run(
     `docker run -d` +
@@ -92,7 +94,8 @@ export default async function globalSetup(): Promise<void> {
       ` -e POSTGRES_DB=${DB_NAME}` +
       ` -e POSTGRES_USER=${SUPERUSER}` +
       ` -e POSTGRES_PASSWORD=${SUPERUSER_PWD}` +
-      ` -v "${INIT_SQL}:/docker-entrypoint-initdb.d/init.sql:ro"` +
+      ` -v "${SCHEMA_SQL}:/docker-entrypoint-initdb.d/01-schema.sql:ro"` +
+      ` -v "${FIXTURE_SQL}:/docker-entrypoint-initdb.d/02-test-fixture.sql:ro"` +
       ` postgres:16-alpine`,
   );
 

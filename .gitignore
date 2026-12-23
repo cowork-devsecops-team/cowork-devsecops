@@ -225,14 +225,15 @@ coverage/
 .env
 *.log
 
+# Rapports ZAP (DAST) generes en local et en CI
+zap/
+zap-local/
+
 # Terraform
 *.tfstate
 *.tfstate.*
 .terraform/
 # Terraform : etat et variables (peuvent contenir des secrets)
-*.tfstate
-*.tfstate.*
 *.tfvars
 *.tfvars.json
-.terraform/
 crash.log

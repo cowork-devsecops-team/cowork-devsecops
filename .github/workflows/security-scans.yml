@@ -142,3 +142,23 @@ jobs:
           ignore-unfixed: true
           exit-code: 1
 
+      - name: Trivy - rapport JSON détaillé
+        if: always()
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: image
+          image-ref: cowork-api:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: json
+          output: trivy-image-report.json
+          exit-code: 0
+
+      - name: Conserver le rapport Trivy
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image-report
+          path: trivy-image-report.json
+          if-no-files-found: warn

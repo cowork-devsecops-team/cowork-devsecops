@@ -234,3 +234,12 @@ ai/n8n/rapports/*
 !ai/n8n/rapports/.gitkeep
 ai/n8n/resultats/*
 !ai/n8n/resultats/.gitkeep
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+# Terraform : etat et variables (peuvent contenir des secrets)
+*.tfvars
+*.tfvars.json
+crash.log

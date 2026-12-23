@@ -7,6 +7,23 @@ const PRIORITES = ["critique", "haute", "moyenne", "basse", "info"];
 const CONFIANCE_MIN = 0.6;
 
 // Meme masquage qu'avant l'envoi : rien ne doit fuiter dans les resultats (OWASP LLM02).
+// Applique aussi bien a la reponse du modele (explication, correctif) qu'a une erreur d'API
+// recopiee telle quelle : les deux peuvent contenir une donnee interdite (section 4).
+function luhnValide(chiffres) {
+  let somme = 0;
+  let double = false;
+  for (let i = chiffres.length - 1; i >= 0; i--) {
+    let n = Number(chiffres[i]);
+    if (double) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
+    somme += n;
+    double = !double;
+  }
+  return somme % 10 === 0;
+}
+
 function masquer(valeur) {
   let s = String(valeur ?? "");
   s = s.replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[MASQUE:CLE_PRIVEE]");
@@ -18,6 +35,14 @@ function masquer(valeur) {
   s = s.replace(/\b(?:ghp|gho|ghs|ghu|github_pat)_[0-9A-Za-z_]{20,}/g, "[MASQUE:JETON_GITHUB]");
   s = s.replace(/\bAKIA[0-9A-Z]{16}\b/g, "[MASQUE:CLE_AWS]");
   s = s.replace(/\bBearer\s+[\w.~+/=-]+/gi, "Bearer [MASQUE:JETON]");
+  s = s.replace(
+    /((?:password|passwd|pwd|mot_?de_?passe|secret|token|api[_-]?key|apikey|authorization|cookie|qr_signing_key|metrics_token)["']?\s*[:=]\s*["']?)([^"'\s,;&}]+)/gi,
+    "$1[MASQUE:VALEUR]",
+  );
+  s = s.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[MASQUE:EMAIL]");
+  s = s.replace(/\b\d(?:[ -]?\d){12,18}\b/g, (m) => (luhnValide(m.replace(/\D/g, "")) ? "[MASQUE:NUMERO_CARTE]" : m));
+  s = s.replace(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, "[MASQUE:IP]");
+  s = s.replace(/\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}\b/g, "[MASQUE:IP]");
   return s;
 }
 
@@ -44,7 +69,8 @@ try {
   if (typeof v.revue_humaine !== "boolean") throw new Error("revue_humaine absent");
   avis = v;
 } catch (e) {
-  erreur = String(e.message ?? e).slice(0, 300);
+  // L'API peut recopier des donnees de la requete dans son message d'erreur : on masque pareil.
+  erreur = masquer(String(e.message ?? e)).slice(0, 300);
 }
 
 const raisons = [];
@@ -57,6 +83,13 @@ if (prep.suspicion_injection) raisons.push("suspicion d'injection de prompt dans
 const grave = Number(alerte.poids ?? 0) >= 3;
 if (avis && grave && avis.verdict === "faux_positif_probable") {
   raisons.push("alerte grave declaree faux positif : decision humaine obligatoire");
+}
+// Meme chose si le modele ne classe pas l'alerte en faux positif mais lui donne quand meme
+// une priorite basse : une alerte grave pour l'outil ne doit jamais ressortir sous-evaluee
+// sans qu'un humain la regarde.
+const PRIORITES_BASSES = ["basse", "info"];
+if (avis && grave && PRIORITES_BASSES.includes(avis.priorite)) {
+  raisons.push("alerte grave mais priorite sous-evaluee par le modele : decision humaine obligatoire");
 }
 
 return {

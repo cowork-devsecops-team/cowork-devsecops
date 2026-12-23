@@ -50,6 +50,14 @@ Ce document recense les éléments préparés pour l'environnement Staging CoWor
 - [ ] Confirmer l'existence et la configuration réelles du bucket et de la clé KMS.
 - [ ] Valider l'accès au backend avec le compte AWS autorisé.
 
+#### Initialisation du backend
+
+- Le bootstrap (`infra/bootstrap`) utilise initialement un state local.
+- Le bootstrap doit être préparé séparément du déploiement de l'infrastructure principale.
+- Le bucket S3 est nommé `cowork-tfstate-<AWS_ACCOUNT_ID>`.
+- Le backend de l'infrastructure principale (`infra/main.tf`) doit recevoir le nom de ce bucket via `-backend-config` lors de `terraform init`.
+- L'initialisation du backend distant reste en attente de validation du compte AWS et des autorisations nécessaires.
+
 ## 3. Configuration Docker Compose
 
 - [x] PostgreSQL 16 configuré avec un volume persistant.

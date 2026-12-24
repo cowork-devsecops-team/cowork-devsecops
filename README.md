@@ -1,5 +1,5 @@
 # cowork-devsecops
-AI-Augmented DevSecOps Pipeline for a Secure Workspace Booking Platform — Express.js, React, React Native, Stripe Sandbox, Cloud, and Blockchain Audit.
+AI-Augmented DevSecOps Pipeline for a Secure Workspace Booking Platform — Express.js, React, React Native, Stripe Sandbox, and Cloud.
 
 ## Configuration (variables d'environnement)
 
@@ -19,3 +19,5 @@ Toutes les variables sont validées au démarrage par Zod (`src/config.ts`) ; un
 **Paramètres TLS interdits dans `DATABASE_URL`** : `sslmode`, `ssl`, `sslcert`, `sslkey`, `sslrootcert`, `sslnegotiation` sont refusés au démarrage, y compris `sslmode=verify-full`. Raison : plusieurs de ces valeurs (`sslmode=require`, `prefer`, `allow`, `disable`, `ssl=true|false`) activent ou coupent TLS sans garantir la vérification du certificat, ce qui contournerait `DATABASE_SSL`. Le TLS se pilote uniquement par `DATABASE_SSL` et `DATABASE_SSL_CA_FILE`, toujours avec vérification stricte.
 
 Voir `.env.example` pour un modèle ; ne jamais commiter `.env`.
+
+Voir aussi [la gestion de la clé de signature QR](docs/securite/qr-signing-key.md).

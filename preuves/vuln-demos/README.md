@@ -19,11 +19,15 @@ jamais être fusionnées dans `main`, poussées ni déployées.
 ## Rejeu de QR
 
 - Branche vulnérable : `vuln/qr-replay-demo`, commit de neutralisation
-  `2c7ae4ae727dd462f370605618c6f6ca66c688d4`; le journal avant est au commit
-  `e0fb8266f3e46ea52b8a0e883db2fbf6bc7c1d92`.
+  `2c7ae4ae727dd462f370605618c6f6ca66c688d4`.
 - Défaut démontré : `markUsed` accepte toujours le même `jti`.
-- Preuve avant : `preuves/vuln-demos/qr-replay-avant-tests.log` sur cette
-  branche; le test constate que le rejeu n'est pas refusé.
+- Preuve avant : `preuves/vuln-demos/qr-replay-avant-tests.log`, générée en
+  exécutant le test dans un worktree détaché à ce commit vulnérable; 1 test
+  échoue et 11 passent, car le rejeu est accepté.
+- Le journal historique ajouté au commit
+  `e0fb8266f3e46ea52b8a0e883db2fbf6bc7c1d92` est conservé sur la branche de
+  démonstration. Ce commit contient encore le contrôle anti-rejeu; il n'est
+  donc pas utilisé comme snapshot du code vulnérable.
 - Preuve après : `preuves/vuln-demos/qr-replay-apres-tests.log`; 12 tests
   passent, dont l'acceptation du premier scan et le refus du rejeu.
 - La suite PostgreSQL vérifie aussi le flux réservation payée → QR signé →

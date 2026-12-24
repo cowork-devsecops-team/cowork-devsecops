@@ -195,3 +195,31 @@ Cette nouvelle exécution confirme les succès tests, intégration, lint,
 OpenAPI, SAST et scans de dépendances sur les six commits publiés; les deux
 gates secrets échouent encore. Elle ne constitue toujours pas une comparaison
 avec/sans IA.
+
+## Exécution GitHub de la tête publiée actuelle de la PR #61
+
+Vérification en lecture seule de la tête `9c2a4d9fea39e0e8b73b0a88587b030ac7429cd4`
+avec `gh pr checks 61`. Les durées sont celles affichées par GitHub et les
+workflows s'exécutent en parallèle.
+
+| Workflow / job | Durée | Résultat observé | Exécution |
+|---|---:|---|---|
+| CI / `lint` | 17 s | succès | [51660574890](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574890) |
+| CI / `tests` | 26 s | succès | [51660574890](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574890) |
+| CI / `tests-integration` | 31 s | succès | [51660574890](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574890) |
+| CI / `openapi-valide` | 8 s | succès | [51660574890](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574890) |
+| CI / `secrets-scan` | 6 s | échec | [51660574890](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574890) |
+| SAST / `sast-semgrep` | 32 s | succès | [51660574377](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574377) |
+| SAST / `sast-codeql` | 52 s | succès | [51660574377](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574377) |
+| Secrets / `gitleaks` | 14 s | échec | [51660574422](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574422) |
+| Security scans / `npm-audit` | 19 s | succès (`--omit=dev`) | [51660574407](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574407) |
+| Security scans / `sbom` | 14 s | succès | [51660574407](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574407) |
+| Security scans / `osv-scanner` | 22 s | succès | [51660574407](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574407) |
+| Security scans / `trivy` | 32 s | succès | [51660574407](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51660574407) |
+| GitHub / `CodeQL` | 2 s | succès | [159688907129](https://github.com/cowork-devsecops-team/cowork-devsecops/runs/159688907129) |
+
+Les deux contrôles de secrets échouent toujours sur les détections historiques
+documentées séparément. Ces résultats ne prouvent pas que les valeurs sont
+inoffensives ou révoquées. Aucun contournement n'a été appliqué. Les captures
+historiques présentes dans `preuves/` ne remplacent pas ces liens de runs
+actuels.

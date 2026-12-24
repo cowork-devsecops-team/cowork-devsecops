@@ -1,7 +1,7 @@
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
-*.py[codz]
+*.py[cod]
 *$py.class
 
 # C extensions
@@ -145,6 +145,14 @@ venv.bak/
 *.key
 *.p12
 
+# Terraform variables and state
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+
 # Spyder
 .spyderproject
 .spyproject
@@ -215,11 +223,3 @@ ai/n8n/rapports/*
 !ai/n8n/rapports/.gitkeep
 ai/n8n/resultats/*
 !ai/n8n/resultats/.gitkeep
-
-# Terraform
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-*.tfvars.json
-crash.log

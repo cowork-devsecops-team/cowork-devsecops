@@ -28,6 +28,16 @@ jobs:
           docker run --rm -v "$PWD/infra/bootstrap:/w" -w /w hashicorp/terraform:1.10 init -backend=false -lockfile=readonly
           docker run --rm -v "$PWD/infra/bootstrap:/w" -w /w hashicorp/terraform:1.10 validate
 
+      - name: Resume validation Terraform
+        if: failure()
+        run: |
+          {
+            echo "## Gate validation Terraform : ECHEC"
+            echo "- Cause possible : formatage, initialisation ou validation Terraform en echec."
+            echo "- Action : consulter les logs des modules infra et bootstrap."
+            echo "- Correction : corriger le HCL, les providers ou le lockfile, puis relancer."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   gate-securite:
     runs-on: ubuntu-latest
     needs: validate

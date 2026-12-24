@@ -91,7 +91,8 @@ resource "aws_iam_role_policy" "secrets" {
         Resource = [
           aws_secretsmanager_secret.postgres_password.arn,
           aws_secretsmanager_secret.app_db_password.arn,
-          aws_secretsmanager_secret.qr_signing_key.arn
+          aws_secretsmanager_secret.qr_signing_key.arn,
+          aws_secretsmanager_secret.metrics_token.arn
         ]
       },
       {

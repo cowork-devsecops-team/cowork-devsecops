@@ -15,10 +15,11 @@ secret() {
 POSTGRES_PASSWORD="$(secret postgres-password)"
 APP_DB_PASSWORD="$(secret app-db-password)"
 QR_SIGNING_KEY="$(secret qr-signing-key)"
+METRICS_TOKEN="$(secret metrics-token)"
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 REGISTRY="$ACCOUNT.dkr.ecr.$REGION.amazonaws.com"
 API_IMAGE="$REGISTRY/cowork-api:$TAG"
-export POSTGRES_PASSWORD APP_DB_PASSWORD QR_SIGNING_KEY API_IMAGE
+export POSTGRES_PASSWORD APP_DB_PASSWORD QR_SIGNING_KEY METRICS_TOKEN API_IMAGE
 
 aws ecr get-login-password --region "$REGION" |
   docker login --username AWS --password-stdin "$REGISTRY"

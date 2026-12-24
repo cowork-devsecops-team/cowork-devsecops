@@ -6,3 +6,9 @@ dist
 .husky
 tests
 *.md
+
+# TLS certificates and private keys
+db/tls/certs
+infra/nginx/certs
+**/*.key
+**/*.pem

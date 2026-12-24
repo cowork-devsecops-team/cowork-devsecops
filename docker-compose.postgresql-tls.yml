@@ -1,0 +1,36 @@
+# CoWork - PostgreSQL TLS staging configuration
+services:
+  db:
+    image: postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+
+    entrypoint:
+      - /bin/sh
+      - /etc/postgresql-tls/start-tls.sh
+
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql-tls/postgresql.conf
+
+    ports: !reset []
+
+    volumes:
+      - ./db/tls/start-tls.sh:/etc/postgresql-tls/start-tls.sh:ro
+      - ./db/tls/postgresql.conf:/etc/postgresql-tls/postgresql.conf:ro
+      - ./db/tls/pg_hba.conf:/etc/postgresql-tls/pg_hba.conf:ro
+      - ./db/tls/certs/server.crt:/tls-input/server.crt:ro
+      - ./db/tls/certs/server.key:/tls-input/server.key:ro
+
+    tmpfs:
+      - /run/postgresql-tls
+
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    environment:
+      DATABASE_URL: postgres://cowork_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-cowork}?sslmode=verify-full
+      PGSSLROOTCERT: /etc/postgresql-ca/ca.crt
+
+    volumes:
+      - ./db/tls/certs/ca.crt:/etc/postgresql-ca/ca.crt:ro

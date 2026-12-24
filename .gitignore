@@ -94,6 +94,10 @@ celerybeat.pid
 .env.*
 !.env.example
 .venv/
+# Fichier d'environnement local des tests d'integration PostgreSQL (URL de test ephemere)
+.cowork-test-pg.env
+.venv
+env/
 venv/
 env/
 ENV/
@@ -159,6 +163,11 @@ preuves/**/secrets*.log
 # Local PostgreSQL test configuration
 .cowork-test-pg.env
 # ZAP reports
+
+# Generated API documentation
+/redoc-static.html
+
+# Rapports ZAP (DAST) generes en local et en CI
 zap/
 zap-local/
 # n8n generated reports
@@ -176,3 +185,9 @@ crash.log
 # Temporary files
 tempCodeRunnerFile.py
 *.tmp
+.terraform/
+
+# Terraform : etat et variables (peuvent contenir des secrets)
+*.tfvars
+*.tfvars.json
+crash.log

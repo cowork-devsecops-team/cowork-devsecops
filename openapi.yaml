@@ -104,6 +104,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Space" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
   /spaces/{spaceId}/availability:
     get:
@@ -155,6 +156,7 @@ paths:
               schema: { $ref: "#/components/schemas/Booking" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Creneau deja reserve
           content:
@@ -172,8 +174,8 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Booking" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
   /bookings/{bookingId}/payment:
     post:
@@ -315,6 +317,13 @@ components:
         expiresIn: { type: integer, description: Duree de vie du jeton d'acces en secondes }
     Space:
       type: object
+      example:
+        id: 11111111-1111-4111-8111-111111111111
+        name: Bureau Atlas
+        kind: desk
+        capacity: 1
+        hourlyRateCents: 2500
+        currency: MAD
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
@@ -324,12 +333,23 @@ components:
         currency: { type: string, example: MAD }
     Slot:
       type: object
+      example:
+        startsAt: "2026-12-15T09:00:00.000Z"
+        endsAt: "2026-12-15T10:00:00.000Z"
+        available: true
       properties:
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         available: { type: boolean }
     CreateBookingRequest:
-      description: Aucun champ de prix. Le prix est calcule par le serveur.
+      description: >
+        Aucun champ de prix. Le prix est calcule par le serveur.
+        Un creneau dure une heure, commence a une heure UTC entiere
+        et se situe entre 09:00 et 17:00 UTC.
+      example:
+        spaceId: 11111111-1111-4111-8111-111111111111
+        startsAt: "2026-12-15T09:00:00.000Z"
+        endsAt: "2026-12-15T10:00:00.000Z"
       type: object
       additionalProperties: false
       required: [spaceId, startsAt, endsAt]
@@ -339,6 +359,15 @@ components:
         endsAt: { type: string, format: date-time }
     Booking:
       type: object
+      example:
+        id: 44444444-4444-4444-8444-444444444444
+        spaceId: 11111111-1111-4111-8111-111111111111
+        userId: aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa
+        startsAt: "2026-12-15T09:00:00.000Z"
+        endsAt: "2026-12-15T10:00:00.000Z"
+        priceCents: 2500
+        currency: MAD
+        status: pending
       properties:
         id: { type: string, format: uuid }
         spaceId: { type: string, format: uuid }

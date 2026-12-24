@@ -1,11 +1,12 @@
-
+```gitignore
 # Byte-compiled / optimized / DLL files
 __pycache__/
-*.py[cod]
+*.py[codz]
 *$py.class
 
 # C extensions
 *.so
+MANIFEST
 
 # Distribution / packaging
 .Python
@@ -25,7 +26,6 @@ share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-MANIFEST
 
 # PyInstaller
 *.manifest
@@ -42,20 +42,19 @@ htmlcov/
 .coverage
 .coverage.*
 .cache
+.pytest_cache/
 nosetests.xml
 coverage.xml
 *.cover
-*.py.cover
-*.lcov
+*.py,cover
 .hypothesis/
-.pytest_cache/
-cover/
 
 # Translations
 *.mo
 *.pot
 
 # Django
+*.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
@@ -65,9 +64,9 @@ instance/
 .webassets-cache
 
 # Scrapy
-.scrapy
+.scrapy/
 
-# Sphinx
+# Sphinx documentation
 docs/_build/
 
 # PyBuilder
@@ -87,23 +86,21 @@ ipython_config.py
 # pipenv
 # Pipfile.lock
 
-# uv
-# uv.lock
-
 # poetry
 # poetry.lock
-# poetry.toml
 
 # pdm
 .pdm-python
 .pdm-build/
-pdm.lock
-pdm.toml
+# pdm.lock
 
 # pixi
 .pixi/*
 !.pixi/config.toml
-pixi.lock
+# pixi.lock
+
+# uv
+# uv.lock
 
 # PEP 582
 __pypackages__/
@@ -111,19 +108,6 @@ __pypackages__/
 # Celery
 celerybeat-schedule*
 celerybeat.pid
-
-# Redis
-*.rdb
-*.aof
-*.pid
-
-# RabbitMQ
-mnesia/
-rabbitmq/
-rabbitmq-data/
-
-# ActiveMQ
-activemq-data/
 
 # SageMath
 *.sage.py
@@ -134,24 +118,11 @@ activemq-data/
 .env.*
 !.env.example
 .venv/
-env/
 venv/
+env/
 ENV/
 env.bak/
 venv.bak/
-
-# Private keys and certificates
-*.pem
-*.key
-*.p12
-
-# Terraform variables and state
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-*.tfvars.json
-crash.log
 
 # Spyder
 .spyderproject
@@ -160,7 +131,7 @@ crash.log
 # Rope
 .ropeproject
 
-# MkDocs / Zensical
+# mkdocs
 /site
 
 # mypy
@@ -178,16 +149,13 @@ dmypy.json
 cython_debug/
 
 # PyCharm
-# .idea/
+.idea/
+
+# VS Code
+.vscode/
 
 # Abstra
 .abstra/
-
-# Visual Studio Code
-# .vscode/
-
-# Temporary Python files
-tempCodeRunnerFile.py
 
 # Ruff
 .ruff_cache/
@@ -200,26 +168,55 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-# Streamlit secrets
+# Streamlit
 .streamlit/secrets.toml
 
 # Node.js
 node_modules/
 dist/
 coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
 # Logs
 *.log
 
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+
 # Generated API documentation
 /redoc-static.html
+
+# Local evidence and generated security reports
+preuves/
+semgrep.sarif
+
+# Local PostgreSQL test configuration
+.cowork-test-pg.env
 
 # ZAP reports
 zap/
 zap-local/
 
-# AI (n8n) generated reports and results
+# n8n generated reports
 ai/n8n/rapports/*
 !ai/n8n/rapports/.gitkeep
 ai/n8n/resultats/*
 !ai/n8n/resultats/.gitkeep
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+
+# Temporary files
+tempCodeRunnerFile.py
+*.tmp
+```

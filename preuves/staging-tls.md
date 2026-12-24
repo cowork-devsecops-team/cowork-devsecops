@@ -205,3 +205,23 @@ Verifier HTTPS :
 ```powershell
 curl.exe --cacert infra/nginx/certs/server.crt -i https://localhost:8443/health
 ```
+
+## Compatibilite avec le Role B - Reverse proxy
+
+La configuration Docker Compose definit TRUST_PROXY=1
+pour le backend place derriere un unique reverse proxy Nginx.
+
+Mesures de securite :
+
+- Le port de l'API n'est pas publie directement.
+- Nginx remplace X-Forwarded-For par remote_addr.
+- Nginx transmet X-Forwarded-Proto=https.
+- Le backend du Role B configure Express via config.trustProxy.
+- Cette configuration permet la prise en compte de l'adresse
+  IP du client pour le rate limiting.
+
+La validation Docker Compose a retourne un code de sortie 0.
+
+Les tests HTTPS, HSTS et testssl.sh precedents restent valides.
+Le comportement du rate limiting derriere Nginx devra etre
+valide apres integration du backend du Role B.

@@ -9,7 +9,7 @@ import { createSpacesRouter } from "./routes/spaces";
 import { createBookingsRouter } from "./routes/bookings";
 import { createQrRouter } from "./routes/qr";
 import { InMemoryBookingsRepository, type BookingsRepository } from "./repositories/bookings";
-import { InMemorySpacesRepository } from "./repositories/spaces";
+import { InMemorySpacesRepository, type SpacesRepository } from "./repositories/spaces";
 import { InMemoryScanStore, type ScanStore } from "./services/qr";
 import { errorHandler, notFound } from "./middleware/errors";
 import { requestLogger } from "./middleware/requestLogger";
@@ -18,17 +18,19 @@ import { createMetricsRouter, metricsMiddleware } from "./metrics";
 export interface AppDependencies {
   requireAuth?: RequestHandler;
   bookings?: BookingsRepository;
+  spaces?: SpacesRepository;
   bookingRateLimit?: RateLimitRequestHandler;
   scanStore?: ScanStore;
   requireManager?: RequestHandler;
   qrVerifyRateLimit?: RateLimitRequestHandler;
+  qrNowSeconds?: () => number;
   logger?: Logger;
 }
 
 export function createApp(deps: AppDependencies = {}) {
   const app = express();
   const bookings = deps.bookings ?? new InMemoryBookingsRepository();
-  const spaces = new InMemorySpacesRepository();
+  const spaces = deps.spaces ?? new InMemorySpacesRepository();
   const scanStore = deps.scanStore ?? new InMemoryScanStore();
 
   app.disable("x-powered-by");
@@ -60,6 +62,7 @@ export function createApp(deps: AppDependencies = {}) {
     requireAuth: deps.requireAuth,
     requireManager: deps.requireManager,
     rateLimit: deps.qrVerifyRateLimit,
+    nowSeconds: deps.qrNowSeconds,
   }));
 
   app.use(notFound);

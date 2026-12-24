@@ -1,7 +1,8 @@
 /**
  * Tests d'intégration — PgScanStore avec PostgreSQL réel.
  *
- * Base : conteneur cowork-test-pg (port 5433), schéma officiel db/init/01-schema.sql + fixture de test docker/test-pg/02-test-fixture.sql.
+ * Base : conteneur PostgreSQL 16 éphémère, schéma et permissions officiels,
+ * avec données de test depuis docker/test-pg/02-test-fixture.sql.
  * Rôle testé : cowork_app (INSERT + SELECT sur qr_scans, sans UPDATE ni DELETE).
  *
  * Chaque cas utilise une connexion indépendante via pool.query() :
@@ -28,9 +29,12 @@ function readDatabaseUrl(): string | null {
   const envFile = path.resolve(__dirname, "../../.cowork-test-pg.env");
   try {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- chemin statique construit avec __dirname, sans entrée utilisateur.
-    return fs.readFileSync(envFile, "utf8").trim();
-  } catch {
-    return null;
+    return fs.readFileSync(envFile, "utf8").split(/\r?\n/)[0].trim();
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") {
+      return null;
+    }
+    throw error;
   }
 }
 

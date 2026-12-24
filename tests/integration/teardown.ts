@@ -1,27 +1,43 @@
 /**
- * globalTeardown Jest — tests d'intégration PgScanStore.
- *
- * Arrête et supprime uniquement le conteneur cowork-test-pg.
- * Les autres conteneurs (hyperswitch-pg-1, etc.) ne sont pas touchés.
+ * globalTeardown Jest — supprime uniquement le conteneur de ce run.
  */
 
 import { spawnSync } from "child_process";
 import * as fs from "fs";
-import { ENV_FILE } from "./setup";
-
-const CONTAINER_NAME = "cowork-test-pg";
+import { CONTAINER_FILE, ENV_FILE } from "./setup";
 
 export default async function globalTeardown(): Promise<void> {
-  spawnSync(`docker stop ${CONTAINER_NAME}`, { shell: true });
-  spawnSync(`docker rm ${CONTAINER_NAME}`, { shell: true });
-
-  // Suppression du fichier d'URL temporaire s'il existe encore.
+  let containerName: string;
   try {
-    // eslint-disable-next-line security/detect-non-literal-fs-filename -- chemin statique construit avec __dirname, sans entrée utilisateur.
-    fs.unlinkSync(ENV_FILE);
-  } catch {
-    // Fichier déjà absent (teardown précédent) : rien à faire.
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- chemin statique construit avec __dirname.
+    containerName = fs.readFileSync(CONTAINER_FILE, "utf8").trim();
+  } catch (error) {
+    if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "ENOENT") {
+      throw error;
+    }
+    containerName = "";
   }
 
-  console.log(`\n[integration] conteneur ${CONTAINER_NAME} arrêté et supprimé.`);
+  if (containerName) {
+    if (!/^cowork-test-pg-[a-z0-9-]+$/.test(containerName)) {
+      throw new Error("Nom de conteneur de test invalide");
+    }
+    const result = spawnSync("docker", ["rm", "-f", containerName], { encoding: "utf8" });
+    if (result.status !== 0) {
+      throw new Error(`Suppression du conteneur de test impossible : ${result.stderr ?? ""}`);
+    }
+  }
+
+  for (const file of [ENV_FILE, CONTAINER_FILE]) {
+    try {
+      // eslint-disable-next-line security/detect-non-literal-fs-filename -- chemins temporaires statiques construits avec __dirname.
+      fs.unlinkSync(file);
+    } catch (error) {
+      if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "ENOENT") {
+        throw error;
+      }
+    }
+  }
+
+  console.log("\n[integration] conteneur PostgreSQL de test supprimé.");
 }

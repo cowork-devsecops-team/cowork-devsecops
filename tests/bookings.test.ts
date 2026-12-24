@@ -104,7 +104,7 @@ describe("réservations HTTP", () => {
     const { app } = appFor(ownerId);
     await request(app).post("/bookings").send(slot).expect(201);
     const res = await request(app).post("/bookings").send(slot).expect(409);
-    expect(res.body).toEqual({ error: { code: "conflict", message: "Créneau déjà réservé" } });
+    expect(res.body).toEqual({ error: { code: "conflict", message: "Créneau indisponible" } });
   });
 
   it("n'accepte qu'une des deux réservations POST lancées en parallèle", async () => {
@@ -118,7 +118,7 @@ describe("réservations HTTP", () => {
     const created = responses.find((res) => res.status === 201);
     const rejected = responses.find((res) => res.status === 409);
     expect(responses.map((res) => res.status).sort()).toEqual([201, 409]);
-    expect(rejected?.body).toEqual({ error: { code: "conflict", message: "Créneau déjà réservé" } });
+    expect(rejected?.body).toEqual({ error: { code: "conflict", message: "Créneau indisponible" } });
     expect(created?.body.userId === ownerId || created?.body.userId === otherId).toBe(true);
     expect(await bookings.findById(created!.body.id)).toEqual(created!.body);
     const again = await request(owner).post("/bookings").send(slot);

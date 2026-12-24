@@ -1,0 +1,22 @@
+# n8n en local pour le tri des alertes par IA (role D). Mode d'emploi : ai/README.md
+name: cowork-ia
+
+services:
+  n8n:
+    image: n8nio/n8n:3.7.1 # version figee : n8n a eu plusieurs failles critiques, on garde une version recente
+    ports:
+      - "127.0.0.1:5678:5678" # accessible seulement depuis ce PC, jamais depuis le reseau
+    environment:
+      GENERIC_TIMEZONE: Africa/Casablanca
+      TZ: Africa/Casablanca
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_RESTRICT_FILE_ACCESS_TO: /home/node/.n8n-files # n8n ne lit et n'ecrit que dans ce dossier
+    volumes:
+      - n8n-data:/home/node/.n8n # comptes, workflows et credentials (chiffres)
+      - ./rapports:/home/node/.n8n-files/rapports:ro # rapports a trier, en lecture seule
+      - ./resultats:/home/node/.n8n-files/resultats # triage.json
+    restart: unless-stopped
+
+volumes:
+  n8n-data:

@@ -35,9 +35,12 @@ jamais être fusionnées dans `main`, poussées ni déployées.
   PostgreSQL 16 confirme qu'une seule de deux insertions concurrentes aboutit.
 - Statut de la démonstration avant : absente. Aucun test échouant sur une
   version vulnérable ni branche `vuln/*` correspondante n'a été trouvé.
-- Blocage : reproduire le défaut nécessiterait de retirer ou contourner
-  `no_double_booking`, contrainte du schéma appartenant au rôle C. Cette
-  démonstration n'est pas créée sans coordination avec Asmaa.
+- Blocage : une preuve avant fidèle nécessite un schéma de démonstration
+  isolé représentant l'état vulnérable antérieur sans modifier ni contourner
+  le schéma officiel ou `no_double_booking`, qui appartiennent au rôle C.
+  Demander l'accord d'Asmaa avant de créer ce schéma ou l'infrastructure de
+  démonstration. Aucune preuve avant n'est présentée tant que cet accord
+  manque.
 
 Les journaux après sont des sorties de commandes exécutées localement dans le
 worktree, pas des résultats GitHub Actions. Les journaux avant restent sur

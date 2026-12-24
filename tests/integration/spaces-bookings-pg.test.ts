@@ -173,6 +173,16 @@ maybeDescribe("PostgreSQL Spaces, Availability, Bookings et QR", () => {
       request(appFor(OTHER_ID)).post("/bookings").send(slot(10)),
     ]);
     expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+
+    const persisted = await pool.query<{ count: number }>(
+      `SELECT count(*)::int AS count
+       FROM bookings
+       WHERE space_id = $1::uuid
+         AND starts_at = $2
+         AND ends_at = $3`,
+      [SPACE_ID, at(10), at(11)],
+    );
+    expect(persisted.rows[0]?.count).toBe(1);
   });
 
   it("respecte la clé étrangère user_id et annule la transaction en cas d'échec", async () => {

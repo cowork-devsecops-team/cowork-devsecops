@@ -1,10 +1,14 @@
 import React, { useState } from 'react';
 
+export interface AuthUser {
+  id: string;
+  email: string;
+  name?: string;
+  role: string;
+}
+
 interface LoginPageProps {
-  onLoginSuccess: (
-    user: { id: string; email: string; name?: string; role: string },
-    token: string
-  ) => void;
+  onLoginSuccess: (user: AuthUser, csrfToken: string) => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
@@ -32,15 +36,21 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       const res = await fetch(`http://localhost:3000${endpoint}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as {
+        user?: AuthUser;
+        csrfToken?: string;
+        error?: string | { message?: string };
+      };
+
       if (!res.ok) {
         const message =
-          typeof data?.error === 'string'
+          typeof data.error === 'string'
             ? data.error
-            : data?.error?.message || 'Une erreur est survenue.';
+            : data.error?.message || 'Une erreur est survenue.';
         setError(message);
         return;
       }
@@ -53,7 +63,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         return;
       }
 
-      onLoginSuccess(data.user, data.token);
+      if (data.user && data.csrfToken) {
+        onLoginSuccess(data.user, data.csrfToken);
+      }
     } catch {
       setError('Impossible de joindre le serveur CoWork.');
     } finally {
@@ -71,7 +83,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             : 'Crée ton compte CoWork.'}
         </p>
 
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form className="auth-form" onSubmit={(e) => { void handleSubmit(e); }}>
           {mode === 'register' && (
             <input
               type="text"

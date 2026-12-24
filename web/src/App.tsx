@@ -1,51 +1,122 @@
-import { useState } from 'react';
-import { LoginPage } from './pages/LoginPage';
+import { useEffect, useState } from 'react';
+import { LoginPage, type AuthUser } from './pages/LoginPage';
 import './styles/cowork.css';
 
-interface User {
-  id: string;
-  email: string;
-  role: string;
-}
+export default function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [csrfToken, setCsrfToken] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
 
-export function App() {
-  const [user, setUser] = useState<User | null>(null);
+  useEffect(() => {
+    const restoreSession = async () => {
+      try {
+        const meRes = await fetch('http://localhost:3000/auth/me', {
+          credentials: 'include',
+        });
+        if (!meRes.ok) {
+          setUser(null);
+          return;
+        }
+        const meData = (await meRes.json()) as AuthUser;
+        setUser(meData);
 
-  if (!user) {
+        const csrfRes = await fetch('http://localhost:3000/auth/csrf', {
+          credentials: 'include',
+        });
+        if (csrfRes.ok) {
+          const csrfData = (await csrfRes.json()) as { csrfToken: string };
+          setCsrfToken(csrfData.csrfToken);
+        }
+      } catch {
+        setUser(null);
+      } finally {
+        setCheckingSession(false);
+      }
+    };
+
+    void restoreSession();
+  }, []);
+
+  const handleLoginSuccess = (loggedUser: AuthUser, nextCsrfToken: string) => {
+    setUser(loggedUser);
+    setCsrfToken(nextCsrfToken);
+  };
+
+  const handleLogout = async () => {
+    let tokenToSend = csrfToken;
+    if (!tokenToSend) {
+      const csrfRes = await fetch('http://localhost:3000/auth/csrf', {
+        credentials: 'include',
+      });
+      if (csrfRes.ok) {
+        const csrfData = (await csrfRes.json()) as { csrfToken: string };
+        tokenToSend = csrfData.csrfToken;
+      }
+    }
+
+    await fetch('http://localhost:3000/auth/logout', {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'X-CSRF-Token': tokenToSend,
+      },
+    });
+
+    setUser(null);
+    setCsrfToken('');
+  };
+
+  if (checkingSession) {
     return (
-      <LoginPage
-        onLoginSuccess={(loggedUser) => {
-          setUser(loggedUser);
-        }}
-      />
+      <main className="auth-container">
+        <section className="auth-card">
+          <h1 className="auth-title">CoWork</h1>
+          <p className="auth-subtitle">Vérification de la session...</p>
+        </section>
+      </main>
     );
   }
 
+  if (!user) {
+    return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+  }
+
   return (
-    <main className="dashboard-container">
-      <header className="dashboard-header">
-        <div>
-          <h1 className="auth-title">Mes réservations</h1>
-          <p className="auth-subtitle" style={{ marginBottom: 0 }}>
-            Connecté en tant que {user.email}
+    <main className="auth-container">
+      <section className="auth-card">
+        <h1 className="auth-title">CoWork</h1>
+
+        {/* REMÉDIATION : rendu JSX standard — React échappe automatiquement tout HTML */}
+        <p className="auth-subtitle">Bienvenue, {user.name || user.email}</p>
+
+        <div
+          style={{
+            marginTop: '16px',
+            padding: '14px',
+            borderRadius: '10px',
+            background: '#F8FAFC',
+            border: '1px solid #E2E8F0',
+            textAlign: 'left',
+            fontSize: '0.9rem',
+          }}
+        >
+          <strong>Mes réservations</strong>
+          <p style={{ marginTop: '6px', color: '#475569' }}>
+            Rôle : {user.role} — Email : {user.email}
           </p>
         </div>
-        <button className="btn-link-emerald" onClick={() => setUser(null)}>
-          Déconnexion
-        </button>
-      </header>
 
-      <article className="reservation-card">
-        <strong>Salle Atlas — Open Space</strong>
-        <span style={{ color: '#6B7280', fontSize: '0.9rem' }}>
-          Exemple d'écran post-connexion (sera relié au Rôle B)
-        </span>
-        <button className="btn-primary" style={{ maxWidth: '220px' }}>
-          Afficher le QR code
+        <button
+          type="button"
+          className="btn-primary"
+          style={{ marginTop: '18px' }}
+          onClick={() => {
+            void handleLogout();
+          }}
+        >
+          Se déconnecter
         </button>
-      </article>
+      </section>
     </main>
   );
 }
-
-export default App;

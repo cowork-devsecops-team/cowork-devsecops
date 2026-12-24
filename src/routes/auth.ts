@@ -5,11 +5,23 @@ import crypto from "crypto";
 import { config } from "../config";
 import { db, UserRow } from "../db";
 import { AppError } from "../middleware/errors";
-import { requireAuth, AuthRequest } from "../middleware/requireAuth";
+import {
+  requireAuth,
+  SESSION_COOKIE_NAME,
+  SESSION_COOKIE_OPTIONS,
+  type AuthRequest,
+} from "../middleware/requireAuth";
+import {
+  CSRF_COOKIE_NAME,
+  CSRF_COOKIE_OPTIONS,
+  generateCsrfToken,
+  requireCsrf,
+} from "../middleware/requireCsrf";
 import { loginSchema, registerSchema } from "../schemas/auth";
 
 export const authRouter = Router();
 
+const SESSION_MAX_AGE_MS = 60 * 60 * 1000;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString("hex"), 10);
 
 function toPublicUser(user: Pick<UserRow, "id" | "email" | "name" | "role">) {
@@ -20,6 +32,15 @@ function toPublicUser(user: Pick<UserRow, "id" | "email" | "name" | "role">) {
     role: user.role,
   };
 }
+
+authRouter.get("/csrf", (_req: Request, res: Response) => {
+  const csrfToken = generateCsrfToken();
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, {
+    ...CSRF_COOKIE_OPTIONS,
+    maxAge: SESSION_MAX_AGE_MS,
+  });
+  res.status(200).json({ csrfToken });
+});
 
 authRouter.post("/register", async (req: Request, res: Response) => {
   const { email, password, name } = registerSchema.parse(req.body ?? {});
@@ -73,10 +94,29 @@ authRouter.post("/login", async (req: Request, res: Response) => {
     { algorithm: "HS256", expiresIn: "1h" }
   );
 
-  res.status(200).json({
-    token,
-    user: toPublicUser(user),
+  const csrfToken = generateCsrfToken();
+
+  res.cookie(SESSION_COOKIE_NAME, token, {
+    ...SESSION_COOKIE_OPTIONS,
+    maxAge: SESSION_MAX_AGE_MS,
   });
+
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, {
+    ...CSRF_COOKIE_OPTIONS,
+    maxAge: SESSION_MAX_AGE_MS,
+  });
+
+  res.status(200).json({
+    user: toPublicUser(user),
+    csrfToken,
+  });
+});
+
+authRouter.post("/logout", requireAuth, requireCsrf, (_req: AuthRequest, res: Response) => {
+  // Express 5 ignore expires/maxAge dans clearCookie et demande les memes attributs de scope
+  res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
+  res.clearCookie(CSRF_COOKIE_NAME, CSRF_COOKIE_OPTIONS);
+  res.status(200).json({ message: "Déconnecté" });
 });
 
 authRouter.get("/me", requireAuth, (req: AuthRequest, res: Response) => {

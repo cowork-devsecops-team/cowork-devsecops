@@ -113,4 +113,7 @@ compatible ou une décision de changement majeur suivie d'une validation.
 
 Le check GitHub `npm-audit` de la PR #61 est réussi parce que le workflow
 exécute `npm audit --omit=dev`; il ne signifie pas que l'audit complet des
-dépendances de développement est vide.
+dépendances de développement est vide. Le workflow CI exécute aussi
+`npm audit --audit-level=moderate` sur l'arbre complet, mais cette étape porte
+`continue-on-error: true`; seul l'audit de production est bloquant à ce
+stade.

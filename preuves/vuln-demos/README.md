@@ -37,12 +37,12 @@ jamais être fusionnées dans `main`, poussées ni déployées.
   aussi qu'une seule ligne correspondant au créneau a été persistée.
 - Statut de la démonstration avant : absente. Aucun test échouant sur une
   version vulnérable ni branche `vuln/*` correspondante n'a été trouvé.
-- La recherche d'historique ne trouve aucun état de schéma antérieur : le
-  fichier officiel initial et `no_double_booking` ont été introduits ensemble
-  dans `5259628`; le dépôt ne contient pas non plus de version antérieure du
-  repository PostgreSQL de réservations. Une reproduction ne peut donc pas
-  être présentée comme une preuve historique sans source pré-correction
-  vérifiable.
+- La recherche d'historique dans les refs accessibles ne trouve aucun état de
+  schéma antérieur : le fichier officiel initial et `no_double_booking` ont
+  été introduits ensemble dans `5259628`; aucune version antérieure du
+  repository PostgreSQL de réservations n'apparaît dans `git log --all`.
+  Une reproduction ne peut donc pas être présentée comme une preuve
+  historique sans source pré-correction vérifiable.
 - Procédure préparée, non exécutée : obtenir d'Asmaa l'accord explicite et une
   source de schéma pré-correction vérifiable; créer ensuite un conteneur
   PostgreSQL jetable, limité à `127.0.0.1`, avec un nom et une base dédiés,

@@ -17,7 +17,7 @@
  rDNS (172.21.0.4):      cowork-tls-validation-nginx-1.cowork-tls-validation_default.
  Service detected:       HTTP
 
- Testing protocols via sockets except NPN+ALPN 
+ Testing protocols via sockets except NPN+ALPN
 
  SSLv2      not offered (OK)
  SSLv3      not offered (OK)
@@ -28,7 +28,7 @@
  NPN/SPDY   not offered
  ALPN/HTTP2 http/1.1 (offered)
 
- Testing server defaults (Server Hello) 
+ Testing server defaults (Server Hello)
 
  TLS extensions (standard)    "server name/#0" "max fragment length/#1"
                               "supported_groups/#10" "EC point formats/#11"
@@ -39,7 +39,7 @@
  Session Ticket RFC 5077 hint no -- no lifetime advertised
  SSL Session ID support       yes
  Session Resumption           Tickets no, ID: no
- TLS clock skew               Random values, no fingerprinting possible 
+ TLS clock skew               Random values, no fingerprinting possible
  Certificate Compression      none
  Client Authentication        none
  Signature Algorithm          SHA256 with RSA
@@ -49,11 +49,11 @@
  Serial                       6D3C8C435AF0C07A70ED71A4D7A95D3AA8B93D42 (OK: length 20)
  Fingerprints                 SHA1 F0A324D4B5CB3C88C7EA676FAEC620B5EA9CE9FD
                               SHA256 9CDB2F263DEB870A128A9F94027FB3AC3C9493674F8FCE64D3FA49017C9E7F28
- Common Name (CN)             localhost 
- subjectAltName (SAN)         localhost 127.0.0.1 
+ Common Name (CN)             localhost
+ subjectAltName (SAN)         localhost 127.0.0.1
  Trust (hostname)             Ok via SAN and CN (same w/o SNI)
  Chain of trust               NOT ok (self signed)
- EV cert (experimental)       no 
+ EV cert (experimental)       no
  Certificate Validity (UTC)   364 >= 60 days (2026-12-24 16:24 --> 2027-12-24 16:24)
  ETS/"eTLS", visibility info  not present
  Certificate Revocation List  --
@@ -68,7 +68,7 @@
  Intermediate Bad OCSP (exp.) Ok
 
 
- Testing HTTP header response @ "/health" 
+ Testing HTTP header response @ "/health"
 
  HTTP Status Code             200 OK
  HTTP clock skew              0 sec from localtime
@@ -93,7 +93,7 @@
  Reverse Proxy banner         --
 
 
- Testing vulnerabilities 
+ Testing vulnerabilities
 
  Heartbleed (CVE-2014-0160)                not vulnerable (OK), no heartbeat extension
  CCS (CVE-2014-0224)                       not vulnerable (OK)
@@ -118,5 +118,3 @@
 
 
  Done 2026-12-24 16:53:49 [  44s] -->> 172.21.0.4:8443 (localhost) <<--
-
-

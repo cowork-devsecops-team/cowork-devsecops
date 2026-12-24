@@ -29,8 +29,9 @@ services:
 
   api:
     environment:
-      DATABASE_URL: postgres://cowork_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-cowork}?sslmode=verify-full
-      PGSSLROOTCERT: /etc/postgresql-ca/ca.crt
+      DATABASE_URL: postgres://cowork_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-cowork}
+      DATABASE_SSL: "true"
+      DATABASE_SSL_CA_FILE: /etc/postgresql-ca/ca.crt
 
     volumes:
       - ./db/tls/certs/ca.crt:/etc/postgresql-ca/ca.crt:ro

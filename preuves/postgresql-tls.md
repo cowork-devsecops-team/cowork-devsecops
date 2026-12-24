@@ -127,3 +127,20 @@ et les identites serveur incorrectes sont rejetes.
 
 Le principe du moindre privilege et l'isolation reseau sont
 respectes dans l'environnement de validation.
+
+## Compatibilite avec le Role B
+
+La configuration Docker Compose a ete adaptee aux variables
+utilisees par le backend du Role B :
+
+- DATABASE_SSL=true
+- DATABASE_SSL_CA_FILE=/etc/postgresql-ca/ca.crt
+- DATABASE_URL sans parametres TLS dans la chaine de connexion.
+- Certificat CA monte en lecture seule.
+
+Le code du Role B configure le pilote PostgreSQL avec
+rejectUnauthorized: true pour verifier le certificat serveur.
+
+Les tests psql precedents restent valides.
+Le test de bout en bout API vers PostgreSQL avec TLS reste
+a effectuer apres integration du backend du Role B.

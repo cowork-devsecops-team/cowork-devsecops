@@ -26,7 +26,19 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(400).json({ error: { code: "validation_error", message: "Requete invalide" } });
     return;
   }
-  // Erreurs du CLIENT levees par express.json() : JSON invalide (400), corps trop gros (413).
+  // Erreur de parsing JSON émise par body-parser (express.json).
+  // err.type === "entity.parse.failed" et err.status === 400.
+  // Code unifie avec le correctif ZAP (regle 90022) : invalid_request.
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    (err as Record<string, unknown>)["status"] === 400 &&
+    (err as Record<string, unknown>)["type"] === "entity.parse.failed"
+  ) {
+    res.status(400).json({ error: { code: "invalid_request", message: "Requete invalide" } });
+    return;
+  }
+  // Erreurs du CLIENT levees par express.json() : corps trop gros (413), etc.
   // Sans ce bloc, elles repondaient 500 (trouve par le scan ZAP, regle 90022).
   const status = (err as { status?: unknown }).status;
   if (typeof status === "number" && status >= 400 && status < 500) {

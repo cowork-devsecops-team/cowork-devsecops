@@ -40,6 +40,11 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      - name: Audit des dépendances de production
+        run: npm audit --audit-level=moderate --omit=dev
+      - name: Audit complet des dépendances (production + développement, non bloquant temporairement)
+        run: npm audit --audit-level=moderate
+        continue-on-error: true
       - run: npm run build
       - run: npm test
       - name: Resume tests et build

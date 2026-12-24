@@ -57,6 +57,28 @@ jobs:
             echo "- Correction : corriger les erreurs et relancer la pipeline."
           } >> "$GITHUB_STEP_SUMMARY"
 
+  tests-integration:
+    name: tests-integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Tests d'integration PostgreSQL (Spaces, Bookings et QR)
+        run: npm run test:integration
+      - name: Resume tests d'integration
+        if: failure()
+        run: |
+          {
+            echo "## Gate Tests d'integration : ECHEC"
+            echo "- Cause : les tests d'integration PostgreSQL (Spaces, Bookings ou QR) ont echoue."
+            echo "- Action : consulter les logs de npm run test:integration."
+            echo "- Correction : verifier le conteneur PostgreSQL ephemere et le schema db/init/01-schema.sql."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   secrets-scan:
     name: secrets-scan
     runs-on: ubuntu-latest
@@ -65,8 +87,13 @@ jobs:
         with:
           fetch-depth: 0
       - name: Scan de secrets (gitleaks)
+        env:
+          GITLEAKS_VERSION: 8.18.4
+          GITLEAKS_SHA256: ba6dbb656933921c775ee5a2d1c13a91046e7952e9d919f9bac4cec61d628e7d
         run: |
-          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz | tar -xz gitleaks
+          curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
           ./gitleaks detect --source . --redact -v
       - name: Resume Gitleaks
         if: failure()

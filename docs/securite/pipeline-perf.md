@@ -170,3 +170,28 @@ Ces exécutions valident les checks CI sur cette révision, mais ne forment pas
 une comparaison contrôlée avec `e24a0aa` ou avec une exécution sans IA. Les
 résultats des checks secrets restent en échec; les succès `npm-audit` couvrent
 uniquement l'arbre de production.
+
+## Vérification après publication des six commits de la PR #61
+
+Mesures des checks GitHub sur le HEAD publié `5b6d4e03c69bfb91b3d0abbc2a33a313add095e0`,
+le 24 décembre 2026. Les workflows s'exécutent en parallèle.
+
+| Workflow / job | Durée | Résultat observé | Exécution |
+|---|---:|---|---|
+| CI / `lint` | 15 s | succès | [51656661801](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661801) |
+| CI / `tests` | 32 s | succès | [51656661801](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661801) |
+| CI / `tests-integration` | 33 s | succès | [51656661801](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661801) |
+| CI / `openapi-valide` | 14 s | succès | [51656661801](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661801) |
+| CI / `secrets-scan` | 5 s | échec | [51656661801](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661801) |
+| SAST / `sast-semgrep` | 23 s | succès | [51656661828](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661828) |
+| SAST / `sast-codeql` | 59 s | succès | [51656661828](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661828) |
+| Secrets / `gitleaks` | 6 s | échec | [51656661883](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661883) |
+| Security scans / `npm-audit` | 16 s | succès (`--omit=dev`) | [51656661811](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661811) |
+| Security scans / `sbom` | 20 s | succès | [51656661811](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661811) |
+| Security scans / `osv-scanner` | 18 s | succès | [51656661811](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661811) |
+| Security scans / `trivy` | 33 s | succès | [51656661811](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51656661811) |
+
+Cette nouvelle exécution confirme les succès tests, intégration, lint,
+OpenAPI, SAST et scans de dépendances sur les six commits publiés; les deux
+gates secrets échouent encore. Elle ne constitue toujours pas une comparaison
+avec/sans IA.

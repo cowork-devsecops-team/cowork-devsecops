@@ -21,3 +21,12 @@ Toutes les variables sont validées au démarrage par Zod (`src/config.ts`) ; un
 Voir `.env.example` pour un modèle ; ne jamais commiter `.env`.
 
 Voir aussi [la gestion de la clé de signature QR](docs/securite/qr-signing-key.md).
+
+## Documentation et preuves Role B
+
+- [Rapport et état des pratiques DevSecOps](docs/securite/role-b-report.md)
+- [Matrice de contrôle d'accès](docs/securite/role-b-access-control-matrix.md)
+- [Cartographie OWASP](docs/securite/role-b-owasp-mapping.md)
+- [Préparation des intégrations dépendant des autres rôles](docs/securite/role-b-integration-readiness.md)
+- [Durées CI et limites de mesure](docs/securite/pipeline-perf.md)
+- [Démonstrations de sécurité et preuves](preuves/vuln-demos/README.md)

@@ -196,11 +196,11 @@ OpenAPI, SAST et scans de dépendances sur les six commits publiés; les deux
 gates secrets échouent encore. Elle ne constitue toujours pas une comparaison
 avec/sans IA.
 
-## Exécution GitHub de la tête publiée actuelle de la PR #61
+## Exécution GitHub antérieure de la PR #61 — HEAD `9c2a4d9`
 
-Vérification en lecture seule de la tête `9c2a4d9fea39e0e8b73b0a88587b030ac7429cd4`
+Vérification en lecture seule d'une tête antérieure, `9c2a4d9fea39e0e8b73b0a88587b030ac7429cd4`,
 avec `gh pr checks 61`. Les durées sont celles affichées par GitHub et les
-workflows s'exécutent en parallèle.
+workflows s'exécutent en parallèle. Le HEAD publié actuel est documenté ci-dessous.
 
 | Workflow / job | Durée | Résultat observé | Exécution |
 |---|---:|---|---|
@@ -223,3 +223,29 @@ documentées séparément. Ces résultats ne prouvent pas que les valeurs sont
 inoffensives ou révoquées. Aucun contournement n'a été appliqué. Les captures
 historiques présentes dans `preuves/` ne remplacent pas ces liens de runs
 actuels.
+
+## Exécution GitHub de la tête publiée actuelle de la PR #61
+
+Vérification en lecture seule du HEAD `2ca5f5b680aaa04b4fd2176378f0ad4b996a006b`
+le 24 décembre 2026 avec `gh pr checks 61`. Les workflows s'exécutent en
+parallèle; les durées ne s'additionnent pas.
+
+| Workflow / job | Durée | Résultat observé | Exécution |
+|---|---:|---|---|
+| CI / `lint` | 14 s | succès | [51670324786](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324786) |
+| CI / `tests` | 24 s | succès | [51670324786](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324786) |
+| CI / `tests-integration` | 23 s | succès | [51670324786](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324786) |
+| CI / `openapi-valide` | 13 s | succès | [51670324786](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324786) |
+| CI / `secrets-scan` | 5 s | échec | [51670324786](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324786) |
+| SAST / `sast-semgrep` | 32 s | succès | [51670324779](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324779) |
+| SAST / `sast-codeql` | 1 min 6 s | succès | [51670324779](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324779) |
+| Secrets / `gitleaks` | 6 s | échec | [51670324776](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324776) |
+| Security scans / `npm-audit` | 13 s | succès (`--omit=dev`) | [51670324778](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324778) |
+| Security scans / `sbom` | 15 s | succès | [51670324778](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324778) |
+| Security scans / `osv-scanner` | 17 s | succès | [51670324778](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324778) |
+| Security scans / `trivy` | 27 s | succès | [51670324778](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51670324778) |
+| GitHub / `CodeQL` | 5 s | succès | [159721334184](https://github.com/cowork-devsecops-team/cowork-devsecops/runs/159721334184) |
+
+Les deux checks secrets signalent les mêmes chemins/règles que l'exécution
+précédente documentée; leur contenu n'est pas reproduit et leur nature reste
+à confirmer par Mohamed. Aucun check n'était en attente lors de cette lecture.

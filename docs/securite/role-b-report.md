@@ -1,7 +1,8 @@
 # Rapport Role B — sections 7 et 8
 
 État documentaire construit à partir des fichiers et vérifications disponibles
-sur `integration/role-b-followups` au HEAD `9c2a4d9`. Il ne remplace pas un
+sur `integration/role-b-followups` au HEAD
+`2ca5f5b680aaa04b4fd2176378f0ad4b996a006b`. Il ne remplace pas un
 rapport global absent du dépôt et n'attribue pas à Role B le travail d'autres
 rôles.
 
@@ -36,14 +37,31 @@ donc calculé ou revendiqué.** Le protocole est décrit dans
   intégré; les décisions correspondantes sont documentées dans
   [`role-b-integration-readiness.md`](role-b-integration-readiness.md).
 
+### État des pratiques DevSecOps
+
+| Pratique | État | Preuve et limite |
+|---|---|---|
+| Threat modeling | Non démontrée | Aucun modèle de menace ou artefact STRIDE n'a été trouvé dans les documents Role B consultés. |
+| Branches, revues et protection | Partiellement réalisée | Le ruleset actif « Protection Main » cible la branche par défaut, exige une approbation et des checks. Les PR #59 et #61 ont Mohamed comme reviewer demandé, sans revue soumise au dernier contrôle; la protection des branches d'intégration n'est pas établie. |
+| Hooks locaux | Partiellement réalisée | `.husky/pre-commit` lance `lint-staged`; Gitleaks n'est exécuté que si le binaire est installé. Aucun résultat de scan pre-commit n'est conservé. |
+| CI, build et tests | Réalisée et démontrée | Sur `2ca5f5b`, lint, build/tests unitaires, tests PostgreSQL et validation OpenAPI réussissent dans les checks GitHub. Les tests n'intègrent pas JWT/RBAC ou paiement réels. |
+| SAST | Réalisée et démontrée | Semgrep exécute les tests des règles personnalisées et le scan Node/Express; CodeQL est actif. Les deux checks passent sur `2ca5f5b`. |
+| Dépendances et SBOM | Partiellement réalisée | L'audit production et les gates OSV/SBOM/Trivy passent; l'audit npm complet conserve 18 avis modérés dans l'arbre de développement et reste non bloquant. |
+| Détection des secrets | Partiellement réalisée, gate en échec | Gitleaks et `secrets-scan` restent actifs et échouent sur les détections historiques documentées dans [`role-b-gitleaks-analysis.md`](../../preuves/role-b-gitleaks-analysis.md). La confirmation de Mohamed est en attente; aucun contournement n'est appliqué. |
+| DAST | Non démontrée pour la livraison Role B | Aucun workflow DAST n'est présent dans les workflows de cette branche. Un check DAST-ZAP observé sur la PR d'intégration #58 ne démontre pas une exécution sur le HEAD Role B. |
+| IaC | Dépendante du Role C, partiellement démontrée | `terraform.yml` valide le format/configuration Terraform et lance Trivy sur `infra/`; ces ressources et leur livraison relèvent du Role C. Aucun run IaC n'est revendiqué pour le HEAD #61. |
+| Logs et monitoring | Partiellement réalisés | Pino, `/health`, métriques Prometheus et protection optionnelle de `/metrics` sont présents (`src/logger.ts`, `src/metrics.ts`, `src/routes/health.ts`). La collecte, les dashboards et les alertes déployés ne sont pas démontrés ici; le contrat de logs attribue la collecte à Role D. |
+
 ### Intégration et détection
 
-Au dernier contrôle de `gh pr checks 61`, la PR #61 est ouverte sur le HEAD
-`9c2a4d9`. Les contrôles unitaires, PostgreSQL d'intégration, lint, OpenAPI,
-Semgrep, CodeQL et scans de dépendances réussissent. `gitleaks` et
-`secrets-scan` échouent encore sur des détections JWT historiques dans deux
-preuves; leur nature doit être confirmée par Mohamed. Aucun secret n'est
-reproduit, aucune exception n'a été ajoutée et aucun scanner n'a été désactivé.
+Au contrôle de `gh pr checks 61` du 24 décembre 2026, la PR #61 est ouverte sur
+le HEAD `2ca5f5b680aaa04b4fd2176378f0ad4b996a006b`. Les tests unitaires,
+PostgreSQL d'intégration, lint, OpenAPI, Semgrep, CodeQL, npm-audit de
+production, OSV-Scanner, SBOM et Trivy réussissent. `gitleaks` et
+`secrets-scan` échouent encore sur deux détections historiques de règle `jwt`;
+les mêmes fichiers sont absents des arbres base et HEAD de la PR. La nature
+des valeurs reste à confirmer par Mohamed. Aucun secret n'est reproduit,
+aucune exception n'a été ajoutée et aucun scanner n'a été désactivé.
 
 ### Résultats et corrections
 

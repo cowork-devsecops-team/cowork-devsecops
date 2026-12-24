@@ -2,11 +2,9 @@
 __pycache__/
 *.py[codz]
 *$py.class
-
 # C extensions
 *.so
 MANIFEST
-
 # Distribution / packaging
 .Python
 build/
@@ -25,15 +23,12 @@ share/python-wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-
 # PyInstaller
 *.manifest
 *.spec
-
 # Installer logs
 pip-log.txt
 pip-delete-this-directory.txt
-
 # Unit test / coverage reports
 htmlcov/
 .tox/
@@ -47,70 +42,52 @@ coverage.xml
 *.cover
 *.py,cover
 .hypothesis/
-
 # Translations
 *.mo
 *.pot
-
 # Django
 *.log
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
-
 # Flask
 instance/
 .webassets-cache
-
 # Scrapy
 .scrapy/
-
 # Sphinx documentation
 docs/_build/
-
 # PyBuilder
 .pybuilder/
 target/
-
 # Jupyter Notebook
 .ipynb_checkpoints
-
 # IPython
 profile_default/
 ipython_config.py
-
 # pyenv
 # .python-version
-
 # pipenv
 # Pipfile.lock
-
 # poetry
 # poetry.lock
-
 # pdm
 .pdm-python
 .pdm-build/
 # pdm.lock
-
 # pixi
 .pixi/*
 !.pixi/config.toml
 # pixi.lock
-
 # uv
 # uv.lock
-
 # PEP 582
 __pypackages__/
-
 # Celery
 celerybeat-schedule*
 celerybeat.pid
-
 # SageMath
 *.sage.py
-
 # Environments and secrets
 .env
 .envrc
@@ -122,54 +99,39 @@ env/
 ENV/
 env.bak/
 venv.bak/
-
 # Spyder
 .spyderproject
 .spyproject
-
 # Rope
 .ropeproject
-
 # mkdocs
 /site
-
 # mypy
 .mypy_cache/
 .dmypy.json
 dmypy.json
-
 # Pyre
 .pyre/
-
 # pytype
 .pytype/
-
 # Cython
 cython_debug/
-
 # PyCharm
 .idea/
-
 # VS Code
 .vscode/
-
 # Abstra
 .abstra/
-
 # Ruff
 .ruff_cache/
-
 # PyPI
 .pypirc
-
 # Marimo
 marimo/_static/
 marimo/_lsp/
 __marimo__/
-
 # Streamlit
 .streamlit/secrets.toml
-
 # Node.js
 node_modules/
 dist/
@@ -178,35 +140,32 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-
 # Logs
 *.log
-
 # Private keys and certificates
 *.pem
 *.key
 *.p12
-
 # Generated API documentation
 /redoc-static.html
-
 # Local evidence and generated security reports
-preuves/
 semgrep.sarif
-
+preuves/**/*.env
+preuves/**/*.key
+preuves/**/*.pem
+preuves/**/*.token
+!preuves/**/*.log
+preuves/**/secrets*.log
 # Local PostgreSQL test configuration
 .cowork-test-pg.env
-
 # ZAP reports
 zap/
 zap-local/
-
 # n8n generated reports
 ai/n8n/rapports/*
 !ai/n8n/rapports/.gitkeep
 ai/n8n/resultats/*
 !ai/n8n/resultats/.gitkeep
-
 # Terraform
 .terraform/
 *.tfstate
@@ -214,7 +173,6 @@ ai/n8n/resultats/*
 *.tfvars
 *.tfvars.json
 crash.log
-
 # Temporary files
 tempCodeRunnerFile.py
 *.tmp

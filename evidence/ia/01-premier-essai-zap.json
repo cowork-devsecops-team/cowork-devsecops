@@ -1,0 +1,84 @@
+{
+  "genere_le": "2026-12-18T20:57:43.920Z",
+  "modele": "gemini-3.5-flash-lite",
+  "nb_alertes": 4,
+  "par_verdict": {
+    "vrai_positif_probable": 0,
+    "faux_positif_probable": 3,
+    "incertain": 1
+  },
+  "a_revoir_par_un_humain": 3,
+  "reponses_invalides": 1,
+  "resultats": [
+    {
+      "id": "zap:100000:100000-1",
+      "source": "zap-report.json",
+      "outil": "zap",
+      "regle": "A Client Error response code was returned by the server",
+      "severite_outil": "Informational (High)",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.8,
+      "priorite": "basse",
+      "explication": "L'outil signale simplement des codes d'erreur HTTP 404 et 400. Dans une application web normale, ces codes sont souvent retournes intentionnellement lors de requetes invalides ou de pages introuvables. Cela ne constitue pas une vulnerabilite en soi.",
+      "correctif": "Aucun correctif n'est necessaire si les codes d'erreur renvoyes correspondent au comportement attendu de l'API pour les entrees invalides.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "alerte grave declaree faux positif : decision humaine obligatoire"
+      ],
+      "reponse_valide": true,
+      "erreur": null
+    },
+    {
+      "id": "zap:10111:10111",
+      "source": "zap-report.json",
+      "outil": "zap",
+      "regle": "Authentication Request Identified",
+      "severite_outil": "Informational (High)",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.95,
+      "priorite": "info",
+      "explication": "Cet outil de scan indique simplement qu'il a detecte une route de connexion standard sur l'application. Ce n'est pas une vulnerabilite en soi, mais un comportement normal pour une API qui gere des utilisateurs. Aucune action corrective n'est necessaire concernant cette alerte informative.",
+      "correctif": "Aucun correctif n'est requis car il s'agit d'un message informatif de l'outil de scan.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "alerte grave declaree faux positif : decision humaine obligatoire"
+      ],
+      "reponse_valide": true,
+      "erreur": null
+    },
+    {
+      "id": "zap:10049:10049-1",
+      "source": "zap-report.json",
+      "outil": "zap",
+      "regle": "Non-Storable Content",
+      "severite_outil": "Informational (Medium)",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "priorite": "info",
+      "explication": "L'alerte signale simplement qu'une reponse d'API n'est pas mise en cache par les proxys. S'agissant d'un webhook de paiement, il est normal et souhaitable que le contenu ne soit pas stockable pour eviter toute mise en cache de donnees transactionnelles.",
+      "correctif": "Aucun correctif n'est necessaire car le comportement actuel de non-mise en cache est securitaire pour un point de terminaison de paiement.",
+      "revue_humaine": false,
+      "raisons_revue": [],
+      "reponse_valide": true,
+      "erreur": null
+    },
+    {
+      "id": "zap:10049:10049-3",
+      "source": "zap-report.json",
+      "outil": "zap",
+      "regle": "Storable and Cacheable Content",
+      "severite_outil": "Informational (Medium)",
+      "verdict": "incertain",
+      "confiance": 0,
+      "priorite": "moyenne",
+      "explication": "",
+      "correctif": "",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "reponse invalide ou absente"
+      ],
+      "reponse_valide": false,
+      "erreur": "erreur de l'API Gemini : UNAVAILABLE This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    }
+  ]
+}

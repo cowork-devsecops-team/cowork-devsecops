@@ -1,0 +1,34 @@
+# Alertes de securite et de disponibilite de l'API CoWork.
+# Elles s'affichent dans Prometheus, onglet "Alerts" (Alertmanager viendra ensuite pour les notifications).
+groups:
+  - name: cowork-api
+    rules:
+      - alert: ApiInjoignable
+        expr: up{job="cowork-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "L'API CoWork ne repond plus a Prometheus depuis 1 minute"
+
+      - alert: RafaleRefusAcces
+        expr: sum(increase(cowork_http_requests_total{status=~"401|403"}[1m])) > 10
+        labels:
+          severity: warning
+        annotations:
+          summary: "Plus de 10 refus d'acces (401/403) en 1 minute : possible attaque par force brute"
+
+      - alert: BalayageDeRoutes
+        expr: sum(increase(cowork_http_requests_total{route="unmatched"}[1m])) > 30
+        labels:
+          severity: warning
+        annotations:
+          summary: "Plus de 30 requetes vers des routes inconnues en 1 minute : possible scan (ZAP, dirb...)"
+
+      - alert: TauxErreursServeur
+        expr: sum(rate(cowork_http_requests_total{status=~"5.."}[5m])) / sum(rate(cowork_http_requests_total[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Plus de 5 % d'erreurs serveur (5xx) sur 5 minutes"

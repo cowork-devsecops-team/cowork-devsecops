@@ -10,6 +10,7 @@ reproduits.
 |---|---|---|---|
 | Ancienne tête `74ca513972845f909a274745c7fc8cf4110d09e4` | Échec | Échec | [CI run 51219177124](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51219177124), [Gitleaks run 51219176930](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51219176930) |
 | Tête de la livraison principale `e24a0aa30725e221107a75db186100ccc074b174` | Échec | Échec | [CI run 51648819364](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51648819364), [Gitleaks run 51648819359](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51648819359) |
+| Tête complémentaire `f1c74f3f826fecbda3fcb84998deecba72334232` | Échec | Échec | [CI run 51653939696](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939696), [Gitleaks run 51653939531](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939531) |
 
 Les rapports Gitleaks des deux révisions ont les mêmes deux détections de
 règle `jwt`, chacune à la ligne 1 :
@@ -25,6 +26,10 @@ des fichiers ou des valeurs supplémentaires. Une détection de format JWT ne
 confirme pas à elle seule que la clé est réelle, partagée, encore valide ou
 exploitable. Une expiration éventuelle ne suffit pas à démontrer
 l'innocuité d'une exposition.
+
+Sur la tête `f1c74f3`, les deux checks secrets échouent encore. Le statut
+confirme que le problème n'est pas résolu par la séparation documentaire;
+aucune nouvelle détection ni valeur n'est déduite des seuls statuts d'échec.
 
 ## Confirmation attendue de Mohamed et suites conditionnelles
 

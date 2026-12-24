@@ -33,14 +33,30 @@ jamais être fusionnées dans `main`, poussées ni déployées.
 
 - Preuve après : `preuves/vuln-demos/double-booking-apres-tests.log`; le test
   PostgreSQL 16 confirme qu'une seule de deux insertions concurrentes aboutit.
+- Le test d'intégration compare les réponses HTTP (`201` et `409`) et vérifie
+  aussi qu'une seule ligne correspondant au créneau a été persistée.
 - Statut de la démonstration avant : absente. Aucun test échouant sur une
   version vulnérable ni branche `vuln/*` correspondante n'a été trouvé.
-- Blocage : une preuve avant fidèle nécessite un schéma de démonstration
-  isolé représentant l'état vulnérable antérieur sans modifier ni contourner
-  le schéma officiel ou `no_double_booking`, qui appartiennent au rôle C.
-  Demander l'accord d'Asmaa avant de créer ce schéma ou l'infrastructure de
-  démonstration. Aucune preuve avant n'est présentée tant que cet accord
-  manque.
+- La recherche d'historique ne trouve aucun état de schéma antérieur : le
+  fichier officiel initial et `no_double_booking` ont été introduits ensemble
+  dans `5259628`; le dépôt ne contient pas non plus de version antérieure du
+  repository PostgreSQL de réservations. Une reproduction ne peut donc pas
+  être présentée comme une preuve historique sans source pré-correction
+  vérifiable.
+- Procédure préparée, non exécutée : obtenir d'Asmaa l'accord explicite et une
+  source de schéma pré-correction vérifiable; créer ensuite un conteneur
+  PostgreSQL jetable, limité à `127.0.0.1`, avec un nom et une base dédiés,
+  initialisés exclusivement depuis cette source approuvée. Utiliser deux
+  clients et deux utilisateurs, synchroniser les tentatives sur le même
+  créneau, puis conserver les réponses et le nombre de lignes réellement
+  persistées. Comparer avec le test After ci-dessous. Ne jamais utiliser ni
+  modifier la base officielle, `db/init`, ou `no_double_booking`.
+- Après : `npm run test:integration -- --testNamePattern=utilise.*no_double_booking`
+  lance le test sur le PostgreSQL éphémère créé par `tests/integration/setup.ts`
+  avec le schéma officiel monté en lecture seule. La sortie ne sera mise à
+  jour comme preuve qu'après exécution réelle.
+- Aucun scénario Before, branche vulnérable ou preuve Before n'est créé avant
+  l'accord d'Asmaa et la disponibilité d'une source de référence authentique.
 
 Les journaux après sont des sorties de commandes exécutées localement dans le
 worktree, pas des résultats GitHub Actions. Les journaux avant restent sur

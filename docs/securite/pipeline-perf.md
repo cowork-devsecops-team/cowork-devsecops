@@ -143,3 +143,30 @@ le temps actif et le temps écoulé pour des tâches avec et sans IA. Comparer
 des groupes de tâches appariés et rapporter leur dispersion. Aucun temps de
 développement par condition ni groupe comparable n'est actuellement
 disponible; aucun gain IA n'est calculé.
+
+## Exécution GitHub de la PR #61
+
+Mesures des checks GitHub sur la tête complémentaire
+`f1c74f3f826fecbda3fcb84998deecba72334232`, exécutés le 24 décembre 2026.
+Les durées sont celles affichées par GitHub; les workflows s'exécutent en
+parallèle et ne s'additionnent pas.
+
+| Workflow / job | Durée | Résultat observé | Exécution |
+|---|---:|---|---|
+| CI / `lint` | 15 s | succès | [51653939696](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939696) |
+| CI / `tests` | 28 s | succès | [51653939696](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939696) |
+| CI / `tests-integration` | 35 s | succès | [51653939696](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939696) |
+| CI / `openapi-valide` | 7 s | succès | [51653939696](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939696) |
+| CI / `secrets-scan` | 5 s | échec | [51653939696](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939696) |
+| SAST / `sast-semgrep` | 27 s | succès | [51653939501](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939501) |
+| SAST / `sast-codeql` | 45 s | succès | [51653939501](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939501) |
+| Secrets / `gitleaks` | 9 s | échec | [51653939531](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939531) |
+| Security scans / `npm-audit` | 16 s | succès (`--omit=dev`) | [51653939644](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939644) |
+| Security scans / `sbom` | 18 s | succès | [51653939644](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939644) |
+| Security scans / `osv-scanner` | 15 s | succès | [51653939644](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939644) |
+| Security scans / `trivy` | 26 s | succès | [51653939644](https://github.com/cowork-devsecops-team/cowork-devsecops/actions/runs/51653939644) |
+
+Ces exécutions valident les checks CI sur cette révision, mais ne forment pas
+une comparaison contrôlée avec `e24a0aa` ou avec une exécution sans IA. Les
+résultats des checks secrets restent en échec; les succès `npm-audit` couvrent
+uniquement l'arbre de production.

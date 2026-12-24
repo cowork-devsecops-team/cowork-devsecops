@@ -94,3 +94,23 @@ avis modérés.
 - `npm audit --omit=dev --audit-level=moderate` : 0 vulnérabilité.
 - `npm audit` : code 1; 18 modérées restantes.
 - `git diff --check` : réussi.
+
+## Vérification complémentaire du 24 décembre 2026
+
+Un nouvel `npm audit --json` confirme 18 vulnérabilités modérées, 0 élevée et
+0 critique; `npm audit --omit=dev --json` retourne 0 vulnérabilité. Les
+versions du lockfile concernées restent `glob` 13.0.7 et 10.5.0, ainsi que
+`minimatch` 10.2.6 et 9.0.9. Les dépendances de Jest indiquent des plages
+`glob` 13.x/10.x et `minimatch` 10.x/9.x; les versions corrigées actuellement
+publiées sont `glob` 15.0.10 et `minimatch` 11.0.22, hors de ces plages.
+
+La consultation du registre indique que `jest@latest` reste 30.5.2, identique
+à la version du projet. Le correctif proposé par `npm audit` est Jest 30.4.2,
+une rétrogradation hors de la plage déclarée `^30.5.2`; elle n'est pas
+appliquée. Aucun override majeur ou autre mise à jour sûre compatible n'a été
+identifié. Les 18 avis restent donc ouverts jusqu'à une version amont
+compatible ou une décision de changement majeur suivie d'une validation.
+
+Le check GitHub `npm-audit` de la PR #61 est réussi parce que le workflow
+exécute `npm audit --omit=dev`; il ne signifie pas que l'audit complet des
+dépendances de développement est vide.

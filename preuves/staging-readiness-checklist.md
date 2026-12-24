@@ -1,4 +1,4 @@
-# Checklist de préparation de l'environnement Staging CoWork
+﻿# Checklist de préparation de l'environnement Staging CoWork
 
 ## 1. Objectif
 
@@ -142,7 +142,7 @@ Elles ne constituent pas une preuve d'execution complete du CD.
 - [x] Secrets temporaires masques dans GitHub Actions.
 - [x] Validation syntaxique Actionlint.
 - [x] Correction du faux positif Gitleaks.
-- [x] Les 16 checks de la PR ont ete valides.
+- [x] Les 16 checks de la PR ont ete valides au commit c49235f.
 - [x] Roles IAM et fournisseur OIDC declares.
 - [x] Protection prevent_destroy ajoutee au bucket et aux cles KMS.
 - [ ] Fusionner la PR 55.
@@ -164,7 +164,7 @@ Son execution complete reste a demontrer.
 - [x] Ports API et PostgreSQL non exposes directement.
 - [x] Scan testssl.sh realise.
 - [x] TRUST_PROXY=1 prepare pour le Role B.
-- [ ] Valider le rate limiting avec le backend du Role B.
+- [x] Rate limiting valide avec le backend du Role B : 100 HTTP 200 et 10 HTTP 429.
 - [ ] Fusionner la PR 56.
 
 Preuves : preuves/staging-tls.md et captures associees
@@ -186,7 +186,7 @@ dans la PR 56.
 - [x] Port PostgreSQL non publie.
 - [x] Configuration DATABASE_SSL et DATABASE_SSL_CA_FILE
   compatible avec le backend du Role B.
-- [ ] Tester la connexion TLS depuis le backend Node.js.
+- [x] Connexion TLS 1.3 validee depuis le backend Node.js.
 - [ ] Fusionner la PR 57.
 
 Preuves : preuves/postgresql-tls.md et captures associees
@@ -210,12 +210,102 @@ Preuves disponibles dans docs/architecture-corrections-clean :
 
 - [ ] Obtenir les approbations des PR ouvertes.
 - [ ] Executer la demonstration du CD securise.
-- [ ] Tester ensemble le backend du Role B, Nginx et PostgreSQL TLS.
+- [x] Integration locale du backend du Role B, Nginx et PostgreSQL TLS validee.
 - [ ] Consolider les preuves dans main.
 - [ ] Obtenir un compte AWS autorise pour un deploiement reel.
 
-Les validations HTTPS et PostgreSQL TLS ont ete realisees
-separement en local. Les certificats sont destines aux tests.
+Les validations HTTPS et PostgreSQL TLS ont ete realisees initialement
+separement, puis ensemble lors de l'integration locale B+C. Les certificats sont destines aux tests.
 
 Aucune ressource AWS n'a ete provisionnee.
 Aucun deploiement EC2 reel n'a ete valide.
+
+## 10. Validation de l'integration locale B+C - PR 58
+
+Date : 24 decembre 2026.
+
+- [x] Construction Docker du backend integre.
+- [x] Demarrage de PostgreSQL, API et Nginx.
+- [x] Redirection HTTP 308 vers HTTPS.
+- [x] HTTPS avec verification du certificat.
+- [x] HSTS actif.
+- [x] Isolation reseau de l'API et de PostgreSQL.
+- [x] Correction des permissions du certificat public CA.
+- [x] Maintien des permissions 0600 des cles privees.
+- [x] Connexion Node.js vers PostgreSQL en TLS 1.3.
+- [x] Rejet des connexions PostgreSQL non chiffrees.
+- [x] Rejet des certificats non approuves.
+- [x] Verification du moindre privilege depuis Node.js.
+- [x] Rate limiting : 100 HTTP 200 et 10 HTTP 429.
+- [x] Anti-rejeu QR sequentiel.
+- [x] Anti-rejeu QR concurrent : 1 insertion sur 10.
+- [x] Persistance unique du JTI.
+- [x] Interdiction UPDATE et DELETE sur qr_scans.
+- [x] Nettoyage des conteneurs apres validation.
+- [x] Rapport de validation et neuf captures publies.
+- [ ] Approbation et fusion de la PR 58.
+
+Preuves : preuves/integration-role-b-c.md.
+
+Pull Request :
+https://github.com/cowork-devsecops-team/cowork-devsecops/pull/58
+
+Limites :
+
+- Validation locale uniquement.
+- Parcours HTTP QR complet non teste.
+- Persistance de tous les repositories non validee.
+- Test de falsification X-Forwarded-For non realise.
+- Deux captures manquantes, resultats documentes.
+- Aucun deploiement AWS.
+
+## 11. Consolidation des preuves CD et PostgreSQL
+
+### PR 55 - CD securise
+
+- [x] Rapport preuves/cd-securise.md publie.
+- [x] Capture Gitleaks apres correction publiee.
+- [x] Detection du token de test fictif documentee.
+- [x] Correction sans exception Gitleaks.
+- [x] Distinction entre validation statique et execution CD.
+- [ ] Execution complete du CD depuis main.
+- [ ] Publication des preuves du blocage et du succes CD.
+
+Commit documentaire : 5b0327f.
+
+### PR 57 - PostgreSQL TLS
+
+- [x] Procedure de correction CA documentee.
+- [x] Permissions 0644 du certificat public CA documentees.
+- [x] Protection des cles privees maintenue.
+- [x] Resultats de validation Node.js documentes.
+- [x] Reference vers les preuves de la PR 58 ajoutee.
+
+Commit documentaire : 653001d.
+
+## 12. Bilan final de preparation
+
+Les travaux techniques locaux du Role C sont
+largement completes et documentes.
+
+Les validations locales ne remplacent pas une
+validation sur une infrastructure AWS reelle.
+
+Les prochaines actions prioritaires sont :
+
+- [ ] Obtenir les approbations des PR restantes.
+- [ ] Fusionner les contributions validees.
+- [ ] Executer le CD securise depuis main.
+- [ ] Demontrer le blocage et le succes du CD.
+- [ ] Consolider les preuves finales dans main.
+
+Actions bloquees par l'absence de compte AWS :
+
+- [ ] Provisionnement Terraform reel.
+- [ ] Validation du backend S3 et KMS.
+- [ ] Validation OIDC et IAM sur AWS.
+- [ ] Publication ECR et recuperation des secrets.
+- [ ] Validation SSM et deploiement EC2.
+- [ ] Validation HTTPS sur un staging AWS reel.
+
+Aucun deploiement AWS reussi n'est revendique.

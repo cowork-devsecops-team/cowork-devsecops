@@ -4,7 +4,7 @@
 
 Ce document recense les éléments préparés pour l'environnement Staging CoWork, les validations réalisées localement et les actions restant nécessaires avant tout déploiement AWS.
 
-**Périmètre :** préparation et vérification documentaire uniquement. Aucun déploiement AWS ni exécution de `terraform apply` n'est déclaré.
+**Périmètre :** préparation, vérifications techniques locales et documentation. Aucun déploiement AWS ni exécution de `terraform apply` n'est déclaré.
 
 ## 2. Configuration prévue dans Terraform
 
@@ -22,12 +22,13 @@ Ce document recense les éléments préparés pour l'environnement Staging CoWor
 ### Permissions et secrets
 
 - [x] Rôle IAM EC2 avec accès SSM et lecture ECR.
-- [x] Accès Secrets Manager limité aux trois secrets du projet.
+- [x] Accès Secrets Manager limité aux quatre secrets du projet.
 - [x] Permission KMS prévue pour le déchiffrement des secrets.
-- [x] Trois conteneurs de secrets déclarés dans Terraform :
+- [x] Quatre conteneurs de secrets déclarés dans Terraform :
   - `cowork/postgres-password`
   - `cowork/app-db-password`
   - `cowork/qr-signing-key`
+  - `cowork/metrics-token`
 - [ ] Renseigner les valeurs des secrets dans AWS Secrets Manager.
 - [ ] Vérifier les permissions réelles sur AWS.
 
@@ -78,7 +79,7 @@ Actions restant à réaliser :
 - [ ] Confirmer le compte AWS, la région et le budget autorisé.
 - [ ] Définir l'adresse IP publique autorisée pour l'accès à l'API.
 - [ ] Définir les origines CORS réelles.
-- [ ] Vérifier la création et le contenu des trois secrets.
+- [ ] Vérifier la création et le contenu des quatre secrets.
 - [ ] Construire et publier l'image `cowork-api` dans ECR.
 - [ ] Préparer le transfert des fichiers nécessaires sur EC2 : fichiers Compose, scripts DB et script de déploiement.
 - [ ] Vérifier le fonctionnement de SSM et l'installation des outils sur EC2.
@@ -106,8 +107,115 @@ Actions restant à réaliser :
 
 ## 7. Limites et statut
 
-Cette checklist décrit la configuration présente dans la branche `infra/staging` et les vérifications locales rapportées.
+Cette checklist décrit la configuration présente dans la PR #45 fusionnee dans main et les vérifications locales rapportées.
 
 Elle ne constitue pas une preuve de déploiement en production ou en staging. À ce stade, aucune création de ressources AWS par `terraform apply` ni aucun déploiement réel sur EC2 n'est déclaré.
 
 Les actions dépendant du compte AWS, du budget et des informations d'intégration restent en attente de validation.
+## 8. Validations complementaires du Role C
+
+### Configuration staging - PR 45 (fusionnee)
+
+- [x] Configuration NODE_ENV=production validee.
+- [x] METRICS_TOKEN obligatoire en production.
+- [x] Origines CORS staging obligatoires.
+- [x] Endpoint /health : HTTP 200.
+- [x] Endpoint /metrics sans jeton : HTTP 401.
+- [x] Endpoint /metrics avec jeton invalide : HTTP 401.
+- [x] Endpoint /metrics avec jeton valide : HTTP 200.
+- [x] Scan Trivy IaC : 0 HIGH/CRITICAL.
+- [x] Scan Trivy image : 0 HIGH/CRITICAL.
+
+Preuve : preuves/staging-validation.md.
+
+### CD securise - PR 55
+
+Les cases cochees ci-dessous attestent de l'implementation
+des mecanismes CD et des validations statiques realisees.
+Elles ne constituent pas une preuve d'execution complete du CD.
+
+- [x] Workflow CD implemente.
+- [x] Verification des security gates sur le SHA exact.
+- [x] Blocage du deploiement si un gate echoue.
+- [x] Scan bloquant de l'image avant deploiement.
+- [x] Verification du checksum de l'image transferee.
+- [x] Secrets temporaires masques dans GitHub Actions.
+- [x] Validation syntaxique Actionlint.
+- [x] Correction du faux positif Gitleaks.
+- [x] Les 16 checks de la PR ont ete valides.
+- [x] Roles IAM et fournisseur OIDC declares.
+- [x] Protection prevent_destroy ajoutee au bucket et aux cles KMS.
+- [ ] Fusionner la PR 55.
+- [ ] Demontrer le blocage puis le succes du CD.
+- [ ] Valider les permissions IAM et OIDC sur AWS.
+
+Le workflow prevoit un deploiement Docker de test sur
+un runner GitHub ephemere, et non un deploiement AWS.
+Son execution complete reste a demontrer.
+
+### HTTPS et TLS - PR 56
+
+- [x] Reverse proxy Nginx configure.
+- [x] Redirection HTTP vers HTTPS : HTTP 308.
+- [x] HTTPS avec certificat local verifie : HTTP 200.
+- [x] TLS 1.0 et TLS 1.1 refuses.
+- [x] TLS 1.2 et TLS 1.3 acceptes.
+- [x] HSTS : max-age=31536000.
+- [x] Ports API et PostgreSQL non exposes directement.
+- [x] Scan testssl.sh realise.
+- [x] TRUST_PROXY=1 prepare pour le Role B.
+- [ ] Valider le rate limiting avec le backend du Role B.
+- [ ] Fusionner la PR 56.
+
+Preuves : preuves/staging-tls.md et captures associees
+dans la PR 56.
+
+### PostgreSQL TLS - PR 57
+
+- [x] TLS obligatoire pour les connexions TCP applicatives.
+- [x] TLS 1.2 minimum configure.
+- [x] Connexion TLS 1.3 validee avec psql.
+- [x] Verification de la CA et du hostname.
+- [x] Connexion sans chiffrement refusee.
+- [x] Certificat non approuve refuse.
+- [x] Hostname incorrect refuse.
+- [x] Authentification SCRAM-SHA-256.
+- [x] Permissions minimales de cowork_app verifiees.
+- [x] Protection UPDATE et DELETE de qr_scans verifiee.
+- [x] Cle privee serveur protegee avec permissions 0600.
+- [x] Port PostgreSQL non publie.
+- [x] Configuration DATABASE_SSL et DATABASE_SSL_CA_FILE
+  compatible avec le backend du Role B.
+- [ ] Tester la connexion TLS depuis le backend Node.js.
+- [ ] Fusionner la PR 57.
+
+Preuves : preuves/postgresql-tls.md et captures associees
+dans la PR 57.
+
+### Architecture
+
+- [x] Schema applicatif actualise.
+- [x] Schema cloud actualise.
+- [x] Distinction entre controles valides localement,
+  ressources Terraform declarees et architecture cible.
+- [x] Diagrammes Mermaid et PNG coherents.
+- [ ] Fusionner la PR d'architecture actualisee.
+
+Preuves disponibles dans docs/architecture-corrections-clean :
+- docs/architecture.md
+- preuves/schema-application.png
+- preuves/schema-cloud.png
+
+## 9. Conditions de validation finale
+
+- [ ] Obtenir les approbations des PR ouvertes.
+- [ ] Executer la demonstration du CD securise.
+- [ ] Tester ensemble le backend du Role B, Nginx et PostgreSQL TLS.
+- [ ] Consolider les preuves dans main.
+- [ ] Obtenir un compte AWS autorise pour un deploiement reel.
+
+Les validations HTTPS et PostgreSQL TLS ont ete realisees
+separement en local. Les certificats sont destines aux tests.
+
+Aucune ressource AWS n'a ete provisionnee.
+Aucun deploiement EC2 reel n'a ete valide.

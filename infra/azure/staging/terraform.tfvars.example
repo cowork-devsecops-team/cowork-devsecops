@@ -1,0 +1,14 @@
+location     = "spaincentral"
+project_name = "cowork"
+environment  = "staging"
+vm_size      = "Standard_D2s_v4"
+
+# Remplacer par votre adresse IPv4 publique
+admin_public_ip = "203.0.113.10"
+
+# Remplacer par votre cle SSH publique
+admin_ssh_public_key = "ssh-rsa REPLACE_WITH_PUBLIC_KEY"
+
+# Choisir des noms globalement uniques
+acr_name       = "acrcoworkexample"
+key_vault_name = "kvcoworkexample"

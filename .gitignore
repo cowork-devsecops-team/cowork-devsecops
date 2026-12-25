@@ -191,3 +191,12 @@ tempCodeRunnerFile.py
 *.tfvars
 *.tfvars.json
 crash.log
+
+
+# CoWork - TLS certificates and private keys
+/infra/nginx/certs/
+/db/tls/certs/
+*.key
+*.p12
+*.pfx
+*.csr

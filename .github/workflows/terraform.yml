@@ -15,18 +15,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: terraform fmt, init, validate
+
+      - name: Terraform AWS - fmt, init, validate
         run: |
           docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.10 fmt -check -diff
           docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.10 init -backend=false
           docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.10 validate
+
+      - name: Terraform Azure - bootstrap and staging
+        run: |
+          set -euo pipefail
+
+          for root in bootstrap staging; do
+            echo "=== Azure Terraform: $root ==="
+
+            docker run --rm \
+              -v "$PWD/infra/azure/$root:/w" \
+              -w /w \
+              hashicorp/terraform:1.10.5 \
+              fmt -check -diff
+
+            docker run --rm \
+              -v "$PWD/infra/azure/$root:/w" \
+              -w /w \
+              hashicorp/terraform:1.10.5 \
+              init -backend=false -input=false -lockfile=readonly
+
+            docker run --rm \
+              -v "$PWD/infra/azure/$root:/w" \
+              -w /w \
+              hashicorp/terraform:1.10.5 \
+              validate
+          done
 
   gate-securite:
     runs-on: ubuntu-latest
     needs: validate
     steps:
       - uses: actions/checkout@v4
-      - name: Trivy configuration (Terraform)
+
+      - name: Trivy configuration (Terraform AWS and Azure)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
@@ -34,11 +62,12 @@ jobs:
           severity: HIGH,CRITICAL
           format: table
           exit-code: 1
+
       - name: Pourquoi la gate echoue et que faire
         if: failure()
         run: |
           {
             echo "## Gate securite Terraform : BLOQUEE"
             echo "- Cause : Trivy a trouve une mauvaise configuration HIGH ou CRITICAL dans infra/."
-            echo "- Action : lire le tableau de l'etape Trivy, corriger la ressource indiquee, repousser."
+            echo "- Action : lire le tableau Trivy, corriger la ressource indiquee, repousser."
           } >> "$GITHUB_STEP_SUMMARY"

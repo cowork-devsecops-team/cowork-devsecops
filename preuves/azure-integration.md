@@ -260,8 +260,10 @@ Preuve : [Isolation reseau](azure-final-network-security-pass.jpg)
 - Les secrets injectes dans les conteneurs restent accessibles
   aux administrateurs Docker.
 - La sauvegarde PostgreSQL reste sur le meme disque.
-- Le catalogue de sauvegarde a ete valide, mais aucune
-  restauration complete n'a ete executee.
+- Le catalogue de sauvegarde a ete valide sur Azure. La restauration
+  complete est validee en local depuis le 26/12
+  ([test](azure-postgresql-restore-test.txt)) et reste a executer
+  sur Azure avant le premier CD.
 - Aucun rollback automatique.
 - Le redemarrage force des conteneurs peut provoquer
   une interruption temporaire.

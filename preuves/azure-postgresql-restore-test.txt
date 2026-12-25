@@ -1,0 +1,51 @@
+# Test local de sauvegarde et de restauration PostgreSQL
+# Date: 2026-12-26 | Base commit: c508d43 (+ scripts modifies non commites) | Docker Desktop 29.8.2
+# Base 'live' factice : postgres@sha256:e7642ac3 (image de base de cowork-postgres), schema + roles + fixture du depot, reseau none
+# Aucune ressource Azure utilisee ; mots de passe aleatoires non affiches
+
+LIVE_COUNTS_BEFORE=3 1 1 0
+################ 1. BACKUP
+Archive catalogue: PASS
+availabilities 1
+bookings 1
+payments 0
+qr_scans 0
+refresh_tokens 0
+spaces 1
+users 3
+Configuration archive: PASS
+STAGING_BACKUP_SUCCESS
+-rw------- SHA256SUMS
+-rw------- cowork.dump
+-rw------- deployment-config.tar.gz
+-rw------- previous-images.txt
+-rw------- restore-list.txt
+-rw------- row-counts.txt
+################ 2. VERIFY RESTORE
+cowork.dump: OK
+row-counts.txt: OK
+deployment-config.tar.gz: OK
+previous-images.txt: OK
+Backup checksums: PASS
+No volume or bind mount: PASS
+Disposable PostgreSQL: READY
+pg_restore: PASS
+Row counts identical to backup: PASS
+Constraint no_double_booking: PASS
+Constraint qr_scans_jti_unique: PASS
+cowork_app INSERT on qr_scans: PASS
+cowork_app UPDATE on qr_scans refused: PASS
+cowork_app DELETE on qr_scans refused: PASS
+cowork_app not superuser: PASS
+RESTORE_VERIFICATION_SUCCESS
+################ 3. LIVE DATABASE UNCHANGED
+LIVE_COUNTS_AFTER=3 1 1 0
+LIVE_UNCHANGED_PASS
+DISPOSABLE_CONTAINERS_LEFT=0
+################ 4. NEGATIVE TEST: TAMPERED DUMP
+cowork.dump: FAILED
+sha256sum: WARNING: 1 computed checksum did NOT match
+TAMPERED_DUMP_REJECTED_PASS
+################ 5. NEGATIVE TEST: ROW COUNT MISMATCH
+COUNT_MISMATCH_REJECTED_PASS
+ALL_RESTORE_TESTS_PASSED

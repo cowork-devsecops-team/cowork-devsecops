@@ -93,8 +93,15 @@ Etapes, chacune soumise a accord :
    (meme logique que security-gates). Aucun lancement du CD si un job manque.
 5. Verifier que les 3 variables staging existent (noms seulement).
 6. Avec accord et fenetre de test definie : demarrer la VM, verifier
-   PowerState running, sante des conteneurs, volume `cowork-staging_pgdata`,
-   sauvegarde PostgreSQL (`backup-staging.sh`) et digests actuels.
+   PowerState running, sante des conteneurs et volume `cowork-staging_pgdata`.
+   Puis, depuis le poste admin (conteneur Terraform/az), envoyer les versions
+   du depot (ces deux scripts ne sont pas transferes par le CD) :
+   - `az vm run-command invoke -g rg-cowork-staging -n vm-cowork-staging
+     --command-id RunShellScript --scripts @infra/azure/deploy/backup-staging.sh`
+     -> marqueur `STAGING_BACKUP_SUCCESS`, noter `Backup directory`.
+   - meme commande avec `--scripts @infra/azure/deploy/verify-restore.sh
+     --parameters <backup-directory>` -> marqueur `RESTORE_VERIFICATION_SUCCESS`.
+   Ne pas lancer le CD sans ces deux marqueurs.
 7. Actions > Secure CD > Run workflow sur `main`. Noter SHA et run ID.
    Approuver publish-acr puis deploy-azure par un reviewer autre que
    l'auteur du run.
@@ -124,6 +131,37 @@ Etapes, chacune soumise a accord :
 | 12 | Diagrammes et matrice OWASP remis | Ecrits ; remise au Role A en attente |
 | 13 | VM desallouee apres tests | Valide a ce jour (deallocated) |
 
+## 4 bis. Audit final du 26/12 (lecture seule cote Azure)
+
+| Exigence (cahier des charges) | Constat | Action |
+|---|---|---|
+| Base : cloud, schema, Dockerfile, Compose | Conforme ; FROM des 3 images par digest | - |
+| Base : npm audit, OSV, Trivy, gates | Conforme en CI (17/17) | CD reel en attente |
+| Base : IaC + SBOM CycloneDX | Conforme (`sbom.md`, artefact CI) | - |
+| Base : vuln/* dependance vulnerable | Conforme (lodash avant/apres, non fusionne) | - |
+| P1 : secrets hors code/image/state | `.gitignore` et `.dockerignore` couvrent .env, cles, tfstate, tfvars, tfplan, backend.hcl ; Gitleaks 0 | - |
+| P1 : state distant chiffre | Conforme (cle partagee desactivee, double chiffrement) | - |
+| P1 : architectures app + cloud | Diagrammes Azure a jour | Flux auth/paiement a valider par A |
+| P2 : resume des gates | Resumes presents dans chaque workflow | Run CD reel en attente |
+| P2 : PostgreSQL moindre privilege, pas de carte | `payments` sans donnee de carte ; UPDATE/DELETE refuses sur qr_scans ; pas de DEFAULT PRIVILEGES : nouvelle table inaccessible sans GRANT explicite | Informer B pour les migrations |
+| P2 : HTTPS TLS 1.2+, HSTS | Conforme ; port 80 ferme | Accord enseignant sur l'absence de redirection |
+| P2 : npm ci --ignore-scripts | 6/6 occurrences conformes | - |
+| P3 : non-root, RO | Conforme ; rootfs DB en ecriture justifie | - |
+| Restauration PostgreSQL (passation p. 4) | **Oubli** : sauvegarde jamais restauree | **Corrige** : `verify-restore.sh` + comptages dans `backup-staging.sh`, teste en local |
+| Archive de configuration | **Oubli** : `start-postgresql-nonroot.sh` (entrypoint Azure reel) absent | **Corrige** dans `backup-staging.sh` |
+| Taille du script Run Command | Transfert ~11,5 Ko pour une limite de 256 Ko | - |
+| Marqueurs CD | Exiges sur ligne exacte ; Run Command ne propage pas le code retour, l'absence du marqueur bloque | - |
+| Retention artefacts | CD : rapports 14 j, images 1 j ; autres workflows : defaut GitHub | - |
+
+Test local de la restauration (`azure-postgresql-restore-test.txt`) :
+sauvegarde, restauration dans un conteneur jetable (`--network none`,
+tmpfs, cap_drop ALL, aucun volume), comptages identiques, contraintes et
+droits `cowork_app` verifies apres restauration, base source inchangee,
+archive alteree et comptage faux rejetes. Limite : image de base
+`postgres@sha256:e7642ac3` et non l'image `cowork-postgres` construite
+(meme PostgreSQL ; gosu non utilise par la restauration). La verification
+sur Azure reste a executer avant le premier CD (etape 6).
+
 ## 5. Points ouverts hors chemin critique
 
 - HTTP/80 : port ferme, pas de redirection. Validation enseignant a obtenir.
@@ -131,5 +169,7 @@ Etapes, chacune soumise a accord :
 - `infra/azure/Dockerfile` (outil local Terraform/az) : FROM par tag, non deploye.
 - Droits AcrPush suffisants pour `az acr login` / `az acr repository show` a
   confirmer au premier CD.
-- Restauration complete PostgreSQL jamais testee.
+- Restauration PostgreSQL validee en local ; a executer sur Azure avant le CD.
+- Sauvegarde et verification de restauration non automatisees dans le CD.
+- Sauvegardes sur le disque de la VM (pas de copie hors VM).
 - Cause racine du HTTP 500 du run CI #199 non identifiee.

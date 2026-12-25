@@ -184,3 +184,51 @@ Infrastructure provisioned and validated.
 
 Application deployment and production readiness are not claimed
 by this document.
+
+## Durcissement du conteneur utilitaire Terraform / Azure CLI
+
+### Detection initiale
+
+La PR #69 a revele une mauvaise configuration HIGH DS-0002
+dans infra/azure/Dockerfile : execution avec utilisateur root.
+
+### Correction
+
+- Creation d'un utilisateur dedie cowork.
+- UID et GID : 10001.
+- Execution finale non-root.
+- HOME : /home/cowork.
+- AZURE_CONFIG_DIR : /home/cowork/.azure.
+- Permissions du repertoire Azure CLI : 0700.
+- Nouvelle image locale : cowork-terraform-azure:1.1.
+- Nouveau volume : cowork-azure-cli-v2.
+- Aucune exception Trivy ajoutee.
+
+### Validations du 25 decembre 2026
+
+| Controle | Resultat |
+| --- | --- |
+| Construction Docker | PASS |
+| Execution non-root | PASS |
+| Ecriture dans le volume Azure CLI | PASS |
+| Terraform 1.10.5 | PASS |
+| Azure CLI 2.94.1 | PASS |
+| Authentification Azure persistante | PASS |
+| Terraform init | PASS |
+| Terraform validate | PASS |
+| Terraform plan | Aucun drift, code 0 |
+| Trivy Dockerfile | 0 HIGH/CRITICAL |
+| Trivy infrastructure | 0 HIGH/CRITICAL |
+
+Aucune ressource Azure modifiee par cette correction.
+
+### Limites
+
+- Trivy 0.70.0 ignore une regle CloudFront necessitant
+  une version plus recente.
+- Certaines variables Terraform ne sont pas resolues
+  lors du scan generique.
+- Les gates GitHub doivent confirmer les resultats locaux.
+- L'ancien volume d'authentification est conserve
+  temporairement pour permettre un retour arriere.
+- Les images de base restent referencees par version.

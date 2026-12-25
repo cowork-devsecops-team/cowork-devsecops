@@ -17,16 +17,69 @@ db_container=$(docker ps -q \
 
 test -n "$db_container"
 
-echo "===== DATABASE BACKUP ====="
+echo "===== DATABASE BACKUP (single consistent snapshot) ====="
 
-docker exec "$db_container" sh -ec '
+# The row counts and the dump must describe the same database state, even if
+# the application keeps writing. A REPEATABLE READ READ ONLY transaction exports
+# its snapshot, counts the rows, and stays open while pg_dump reuses exactly
+# that snapshot (--snapshot). Only table names and counts are written.
+COUNT_SQL='SELECT t.relname, (xpath($$/row/c/text()$$, query_to_xml(format($$SELECT count(*) AS c FROM public.%I$$, t.relname), false, true, $$$$)))[1]::text FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace WHERE n.nspname = $$public$$ AND t.relkind = $$r$$ ORDER BY t.relname;'
+
+coproc SNAP {
+    docker exec -i "$db_container" sh -ec '
+        export PGPASSWORD="$POSTGRES_PASSWORD"
+        exec psql -U cowork_admin -d cowork -X -q -tA -F " " -v ON_ERROR_STOP=1
+    '
+}
+
+snap_pid="$SNAP_PID"
+snap_in="${SNAP[1]}"
+snap_out="${SNAP[0]}"
+
+stop_snapshot_session() {
+    kill "$snap_pid" >/dev/null 2>&1 || true
+}
+
+trap stop_snapshot_session EXIT
+
+printf '%s\n' \
+    'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;' \
+    'SELECT pg_export_snapshot();' >&"$snap_in"
+
+read -r -t 30 snapshot <&"$snap_out"
+
+[[ "$snapshot" =~ ^[0-9A-F]+-[0-9A-F]+-[0-9]+$ ]]
+
+printf '%s\n' "$COUNT_SQL" "SELECT 'ROW_COUNTS_END';" >&"$snap_in"
+
+: > "$BACKUP/row-counts.txt"
+
+while IFS= read -r -t 60 line <&"$snap_out"; do
+    [[ "$line" == "ROW_COUNTS_END" ]] && break
+    printf '%s\n' "$line" >> "$BACKUP/row-counts.txt"
+done
+
+[[ "$line" == "ROW_COUNTS_END" ]]
+
+test -s "$BACKUP/row-counts.txt"
+
+docker exec -e SNAPSHOT="$snapshot" "$db_container" sh -ec '
     export PGPASSWORD="$POSTGRES_PASSWORD"
-    exec pg_dump -U cowork_admin -d cowork -Fc
+    exec pg_dump -U cowork_admin -d cowork -Fc --snapshot="$SNAPSHOT"
 ' > "$BACKUP/cowork.dump"
+
+printf '%s\n' 'COMMIT;' >&"$snap_in"
+exec {snap_in}>&-
+wait "$snap_pid"
+trap - EXIT
 
 test -s "$BACKUP/cowork.dump"
 
 chmod 0600 "$BACKUP/cowork.dump"
+
+echo "Snapshot shared by row counts and dump: PASS"
+
+cat "$BACKUP/row-counts.txt"
 
 echo "===== BACKUP VALIDATION ====="
 
@@ -36,24 +89,6 @@ docker exec -i "$db_container" pg_restore --list \
 test -s "$BACKUP/restore-list.txt"
 
 echo "Archive catalogue: PASS"
-
-echo "===== ROW COUNTS (restore reference) ====="
-
-# Table names and counts only: no row content is written.
-docker exec "$db_container" sh -ec '
-    export PGPASSWORD="$POSTGRES_PASSWORD"
-    exec psql -U cowork_admin -d cowork -v ON_ERROR_STOP=1 -tA -F " " -c "
-        SELECT t.relname, (xpath(\$\$/row/c/text()\$\$,
-            query_to_xml(format(\$\$SELECT count(*) AS c FROM public.%I\$\$, t.relname),
-            false, true, \$\$\$\$)))[1]::text
-        FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace
-        WHERE n.nspname = \$\$public\$\$ AND t.relkind = \$\$r\$\$
-        ORDER BY t.relname"
-' > "$BACKUP/row-counts.txt"
-
-test -s "$BACKUP/row-counts.txt"
-
-cat "$BACKUP/row-counts.txt"
 
 echo "===== CONFIGURATION BACKUP ====="
 

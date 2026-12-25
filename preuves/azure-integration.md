@@ -378,3 +378,64 @@ Preuve : [Echec CI](azure-integration-ci-tests-fail.jpg)
   conteneur PostgreSQL 16 neuf avec le role B, journaliser
   uniquement le SQLSTATE, l'etape et le request-id, et traiter
   separement 40P01 et 40001 (strategie de retry a definir).
+
+### Correctif du role B et verification (26/12/2026)
+
+Commit e5c0926 (role B, PR #59, 13/13 checks) integre par merge
+commit dans integration/azure-role-b-c : le SHA d'origine est
+conserve, ce qui evite un doublon lors des fusions suivantes.
+Seuls `src/repositories/pg-bookings.ts` et son test unitaire
+changent ; ni le schema, ni les roles, ni la configuration TLS.
+
+Le correctif :
+
+- prend `pg_advisory_xact_lock(hashtext(space_id))` avant le
+  `FOR SHARE`, ce qui serialise les creations d'un meme espace,
+  y compris des creneaux partiellement chevauchants ;
+- rejoue la transaction une seule fois sur 40P01 ou 40001 ;
+- conserve 23P01 -> 409 et laisse toute autre erreur visible.
+
+Verification par le role C, 8 executions de la suite d'integration,
+chacune sur un conteneur PostgreSQL 16 neuf, role `cowork_app`
+(non superuser) :
+
+| Controle | Resultat |
+|---|---|
+| Suite officielle (12 tests) | 12/12 a chaque execution |
+| Tests unitaires | 223/223 |
+| Repository : meme creneau, 2 requetes concurrentes, 40 tours | 1 reservation par tour |
+| Repository : 8 requetes concurrentes sur un creneau | 1 reservation |
+| Creneaux adjacents d'un espace, meme creneau sur 2 espaces | Tous acceptes |
+| SQL avec verrou, creneau identique (120 tours) | 0 deadlock ; 1 succes + 1 23P01 par tour |
+| SQL avec verrou, chevauchement partiel (320 tours) | 0 deadlock ; 1 succes + 1 23P01 par tour |
+| SQL sans verrou (ancienne sequence), creneau identique | 6 deadlocks 40P01 sur 240 transactions |
+| SQL sans verrou, chevauchement partiel | 23 deadlocks 40P01 sur 640 transactions |
+| Double reservation (tous scenarios) | 0 |
+| Verrous consultatifs residuels | 0 |
+| Droits qr_scans de cowork_app | INSERT oui, UPDATE et DELETE refuses |
+
+Interpretation :
+
+- Sans le verrou, deux insertions concurrentes peuvent produire
+  un deadlock 40P01 autour de la contrainte d'exclusion
+  `no_double_booking`. L'ancien code ne traitait pas 40P01 et
+  renvoyait donc un HTTP 500. Ce mecanisme est compatible avec le
+  symptome [201, 500] du run CI #199 et en est la cause probable.
+- Ce n'est pas une preuve pour le run #199 : son SQLSTATE n'a pas
+  ete capture. Les campagnes SQL ajoutent `pg_sleep(0.02)` pour
+  elargir la fenetre de concurrence ; la frequence observee n'est
+  donc pas celle de la CI.
+- Les creneaux de l'API font exactement une heure, alignes sur
+  l'heure (09:00-17:00 UTC) : un chevauchement partiel ne peut pas
+  venir de l'API. Il a ete teste au niveau SQL.
+- Le test de diagnostic etait temporaire, non commite et supprime.
+  Proposition au role B : ajouter un test officiel de chevauchement
+  partiel au niveau SQL.
+
+TLS : le correctif ne modifie ni `src/db.ts` ni `src/config.ts`.
+Sur Azure, la configuration versionnee (`docker-compose.azure.yml`)
+fixe `DATABASE_SSL=true` et `DATABASE_SSL_CA_FILE=/etc/postgresql-ca/ca.crt`
+(CA montee depuis `db/tls/certs/ca.crt`, `rejectUnauthorized: true`,
+parametres TLS interdits dans `DATABASE_URL`). La valeur effective
+dans le conteneur API est verifiee par `test-postgresql-tls.sh` a
+chaque CD ; elle n'a pas pu etre relue sur la VM, desallouee.

@@ -148,6 +148,9 @@ Etapes, chacune soumise a accord :
 | P2 : npm ci --ignore-scripts | 6/6 occurrences conformes | - |
 | P3 : non-root, RO | Conforme ; rootfs DB en ecriture justifie | - |
 | Restauration PostgreSQL (passation p. 4) | **Oubli** : sauvegarde jamais restauree | **Corrige** : `verify-restore.sh` + comptages dans `backup-staging.sh`, teste en local |
+| Coherence comptages / dump | **Defaut** : comptages pris apres le dump, dans une autre transaction | **Corrige** : instantane exporte partage par les comptages et `pg_dump --snapshot` ; teste avec ecritures concurrentes (177 -> 227 lignes pendant la sauvegarde, 188 au dump et a la restauration) |
+| Correctif concurrence role B (e5c0926) | Integre par merge commit (SHA conserve) | 8 executions sur bases neuves ; mecanisme 40P01 reproduit sans verrou, 0 avec verrou (`azure-integration.md` section 14) |
+| DATABASE_SSL sur Azure | `true`, CA `/etc/postgresql-ca/ca.crt` (configuration versionnee) | Valeur effective verifiee par `test-postgresql-tls.sh` au CD |
 | Archive de configuration | **Oubli** : `start-postgresql-nonroot.sh` (entrypoint Azure reel) absent | **Corrige** dans `backup-staging.sh` |
 | Taille du script Run Command | Transfert ~11,5 Ko pour une limite de 256 Ko | - |
 | Marqueurs CD | Exiges sur ligne exacte ; Run Command ne propage pas le code retour, l'absence du marqueur bloque | - |

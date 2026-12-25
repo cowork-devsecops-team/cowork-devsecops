@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - name: Resume lint
         if: failure()
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Audit des dépendances de production
         run: npm audit --audit-level=moderate --omit=dev
       - name: Audit complet des dépendances (production + développement, non bloquant temporairement)

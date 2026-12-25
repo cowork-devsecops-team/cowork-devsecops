@@ -15,7 +15,7 @@ import { createMetricsRouter, metricsMiddleware } from "./metrics";
 import { logger } from "./logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { notFound, errorHandler } from "./middleware/errors";
-import { csrfOnMutations } from "./middleware/requireCsrf";
+import { requireCsrf } from "./middleware/requireCsrf";
 
 // [FIX : intégration des services] Conserve l'injection utilisée par les tests et les routes réservées.
 export interface AppDependencies {
@@ -45,10 +45,11 @@ export function createApp(deps: AppDependencies = {}) {
   }));
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
-  // [SÉCURITÉ : CSRF global] Protège toutes les mutations (POST, PUT, PATCH, DELETE) sur l'ensemble
-  // de l'app ; GET, HEAD et OPTIONS sont exemptés. Satisfait l'analyse de flux statique de CodeQL
-  // en plaçant le middleware CSRF immédiatement après cookieParser().
-  app.use(csrfOnMutations);
+  // [SÉCURITÉ : CSRF global] requireCsrf est appliqué directement ici pour que CodeQL trace
+  // la protection depuis cookieParser() vers tous les handlers. Les méthodes GET/HEAD/OPTIONS
+  // sont exemptées à l'intérieur de requireCsrf ; toutes les mutations passent la validation
+  // cookie/en-tête avant d'atteindre n'importe quel router.
+  app.use(requireCsrf);
 
   // [SÉCURITÉ : limiteur API] Le plafond global reste configurable et expose les en-têtes standard.
   const generalLimit = deps.rateLimitMax ?? config.rateLimitMax;

@@ -24,7 +24,19 @@ function tokensMatch(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+// [SÉCURITÉ : CSRF global] Valide le couple cookie/en-tête CSRF pour toutes les méthodes mutantes
+// (POST, PUT, PATCH, DELETE). GET, HEAD et OPTIONS sont exemptés — ils sont idempotents et sans
+// effet de bord. Ce middleware est appliqué globalement dans createApp() via app.use(requireCsrf),
+// immédiatement après app.use(cookieParser()), afin que CodeQL puisse tracer la protection
+// depuis cookieParser() vers chaque handler de l'application.
+const CSRF_SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
 export function requireCsrf(req: Request, _res: Response, next: NextFunction): void {
+  if (CSRF_SAFE_METHODS.has(req.method)) {
+    next();
+    return;
+  }
+
   const cookies = req.cookies as Record<string, unknown> | undefined;
   const cookieToken = cookies?.[CSRF_COOKIE_NAME];
   const headerToken = req.headers["x-csrf-token"];
@@ -43,16 +55,5 @@ export function requireCsrf(req: Request, _res: Response, next: NextFunction): v
   next();
 }
 
-// [SÉCURITÉ : CSRF global] Applique requireCsrf uniquement sur les méthodes mutantes
-// (POST, PUT, PATCH, DELETE) ; GET, HEAD et OPTIONS sont exemptés.
-// Ce helper est utilisé à la fois dans createApp() et dans les apps Express de test,
-// ce qui permet à CodeQL de tracer le middleware CSRF depuis cookieParser() jusqu'aux handlers.
-const CSRF_SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-
-export function csrfOnMutations(req: Request, res: Response, next: NextFunction): void {
-  if (CSRF_SAFE_METHODS.has(req.method)) {
-    next();
-    return;
-  }
-  requireCsrf(req, res, next);
-}
+// [COMPATIBILITÉ] Alias de requireCsrf pour les usages qui préfèrent un nom explicite.
+export const csrfOnMutations = requireCsrf;

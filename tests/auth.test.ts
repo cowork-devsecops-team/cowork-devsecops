@@ -8,7 +8,7 @@ import { createApp } from "../src/app";
 import { db } from "../src/db";
 import { config } from "../src/config";
 import { requireAuth, SESSION_COOKIE_NAME } from "../src/middleware/requireAuth";
-import { CSRF_COOKIE_NAME, csrfOnMutations } from "../src/middleware/requireCsrf";
+import { CSRF_COOKIE_NAME, requireCsrf } from "../src/middleware/requireCsrf";
 import { requireRole } from "../src/middleware/requireRole";
 import { errorHandler } from "../src/middleware/errors";
 import { resetLoginRateLimitForTests } from "../src/middleware/loginRateLimit";
@@ -35,9 +35,10 @@ function authPost(path: string) {
 // [TEST : endpoint RBAC isolé] Expose un endpoint protégé pour valider les réponses 401/403/200.
 const rbacApp = express();
 rbacApp.use(cookieParser());
-// [FIX : CSRF global sur rbacApp] Utilise csrfOnMutations exporté par requireCsrf,
-// identique au middleware global de createApp(), pour que CodeQL suive le flux correctement.
-rbacApp.use(csrfOnMutations);
+// [FIX : CSRF global sur rbacApp] requireCsrf est appliqué directement via app.use() pour
+// que CodeQL trace la protection depuis cookieParser() vers le handler /admin.
+// Les méthodes GET/HEAD/OPTIONS sont exemptées à l'intérieur de requireCsrf.
+rbacApp.use(requireCsrf);
 rbacApp.post("/admin", rateLimit({
   windowMs: config.authRateLimitWindowMs,
   limit: config.authRateLimitMax,

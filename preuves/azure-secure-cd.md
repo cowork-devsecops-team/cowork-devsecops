@@ -270,6 +270,32 @@ Preuves :
 
 Le plan est valide mais n'a pas encore ete applique.
 
+### Plan regenere le 26 decembre 2026
+
+Commit de travail : fusion de main (3500b42) dans
+integration/azure-role-b-c. Terraform 1.10.5, AzureRM 4.81.0,
+lockfile en lecture seule.
+
+| Controle | Resultat |
+|---|---|
+| terraform init (backend distant) | PASS |
+| terraform fmt -check -recursive | PASS (code 0) |
+| terraform validate | PASS |
+| Ressources existantes rafraichies | 13 + 1 data source, sans changement |
+| Ressources a creer | 5 (identite, credential federe, role personnalise, 2 assignations) |
+| Ressources a modifier / detruire | 0 / 0 |
+| Code retour plan | 2 |
+| Avertissement resource_group_name deprecie | Absent (parent_id utilise) |
+
+Preuve : [Plan OIDC regenere, GUID masques](azure-oidc-terraform-plan-fresh.txt)
+
+Etat de la VM verifie avant le plan : VM deallocated.
+
+Risque a surveiller au premier CD : `az acr login --name` et
+`az acr repository show` peuvent exiger une lecture ARM ou des
+metadonnees que le role AcrPush ne couvre pas. En cas de refus 403,
+proposer un ajustement minimal limite a l'ACR, sans Contributor.
+
 ## 10. Publication des images dans ACR
 
 Le job publish-acr :
@@ -376,7 +402,7 @@ Preuve :
 | Controle | Resultat |
 |---|---|
 | Actionlint 1.7.7 | PASS |
-| Validation syntaxique Bash | 26/26 |
+| Validation syntaxique Bash | 26/26 (30/30 le 26/12 apres fusion de main) |
 | Actions distinctes verrouillees | 5/5 |
 | References directes non verrouillees | 0 |
 | git diff --check | PASS |
@@ -426,8 +452,8 @@ une execution complete du workflow GitHub Actions.
 | Validation statique CD | Validee |
 | Environnement GitHub staging | Cree |
 | Restriction a main | Confirmee par administrateur |
-| Required reviewer | En attente |
-| Identite OIDC Azure | Planifiee |
+| Required reviewer | Regle presente (API publique, 26/12) ; reviewer a confirmer |
+| Identite OIDC Azure | Planifiee, plan frais du 26/12 (5/0/0) |
 | Variables OIDC | En attente |
 | Execution CD de bout en bout | En attente |
 

@@ -317,3 +317,62 @@ pas l'absence de secrets dans les captures d'ecran.
 
 La version modifiee du test des metriques reste
 a confirmer lors du prochain deploiement Azure.
+
+## 14. Incident CI : reservation concurrente
+
+### Constat
+
+Lors de la CI initiale de la PR #70 (run CI #199), le job
+tests-integration a echoue sur
+tests/integration/spaces-bookings-pg.test.ts :
+"utilise no_double_booking pour arbitrer deux insertions
+concurrentes". Resultat attendu [201, 409], recu [201, 500].
+Bilan : 11 tests reussis sur 12.
+
+Preuve : [Echec CI](azure-integration-ci-tests-fail.jpg)
+
+### Diagnostic
+
+- Le code a ete inspecte : contrainte EXCLUDE USING gist
+  no_double_booking dans db/init/01-schema.sql ;
+  PgBookingsRepository.create ouvre une transaction, verrouille
+  la disponibilite, insere, puis fait COMMIT ou ROLLBACK.
+  Le SQLSTATE 23P01 est converti en 409 ; les autres erreurs
+  ne sont pas masquees.
+- Une boucle locale sur une base reutilisee a produit un echec
+  (tour 5/10). La base avait accumule des reservations. Cet echec
+  local est un effet de contamination de la base. Il ne constitue
+  PAS une reproduction du HTTP 500 de la CI.
+  Capture conservee pour memoire :
+  [Boucle locale sur base reutilisee](azure-integration-concurrency-reproduction.jpg)
+- Cas concurrent isole : le SQLSTATE 23P01 est observe et le
+  test passe (tours 8 a 10).
+  Preuve : [Cas isole](azure-integration-concurrency-isolated-pass.jpg)
+- Suite avec base propre (TRUNCATE avant chaque run) : 10
+  executions de 7 tests, 70/70 reussis.
+  Preuves : [Run 08](azure-integration-concurrency-clean-run08-pass.jpg),
+  [Run 09](azure-integration-concurrency-clean-run09-pass.jpg),
+  [Run 10](azure-integration-concurrency-clean-run10-pass.jpg)
+- La trace temporaire BOOKING_DIAGNOSTIC_SQLSTATE a ete retiree
+  (git restore). Aucun correctif metier n'a ete ajoute.
+
+### Etat actuel et limites
+
+- Apres relance, la PR #70 affiche 17/17 controles verts,
+  dont CI / tests-integration, sur le commit dca0903.
+- La cause racine du HTTP 500 initial n'a pas ete identifiee.
+  L'echec est intermittent et n'a pas ete reproduit sur base
+  propre. Ce n'est pas un bug corrige : une relance reussie
+  ne prouve pas l'absence de la cause.
+- Les captures de run 08 a 10 montrent des lignes
+  BOOKING_DIAGNOSTIC_SQLSTATE issues de la trace temporaire,
+  dont des 23503 et un UNKNOWN. Ces lignes proviennent d'autres
+  scenarios du fichier de test ; leur origine exacte n'a pas ete
+  recoupee test par test.
+- Le role B a ete informe de l'intermittence (a confirmer
+  par un commentaire de la PR #70).
+- En cas de recidive : ne pas affaiblir l'assertion [201, 409],
+  ne pas convertir tous les SQLSTATE en 409, reproduire sur un
+  conteneur PostgreSQL 16 neuf avec le role B, journaliser
+  uniquement le SQLSTATE, l'etape et le request-id, et traiter
+  separement 40P01 et 40001 (strategie de retry a definir).

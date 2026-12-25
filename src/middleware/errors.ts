@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
 
-// [CONTRAT API] Classe d'erreur métier contrôlée utilisée par les routes et middlewares
+// [CONTRAT API] Erreur métier contrôlée utilisée par les routes et middlewares.
 export class AppError extends Error {
   public readonly status: number;
   public readonly code: string;
@@ -14,77 +14,53 @@ export class AppError extends Error {
   }
 }
 
-// [CONTRAT API] Capture toute route inexistante avant le gestionnaire d'erreurs global
+// [CONTRAT API] Capture les routes inexistantes avant le gestionnaire global.
 export function notFound(_req: Request, res: Response): void {
-  res.status(404).json({
-    error: {
-      code: "not_found",
-      message: "Route introuvable",
-    },
-  });
+  res.status(404).json({ error: { code: "not_found", message: "Route introuvable" } });
 }
 
-// [SÉCURITÉ : Gestion centralisée] Express reconnaît un middleware d'erreur grâce à ses 4 paramètres
-export function errorHandler(
-  err: unknown,
-  _req: Request,
-  res: Response,
-  next: NextFunction
-): void {
-  // [STABILITÉ] Si les en-têtes HTTP ont déjà été envoyés, délègue à Express
+// [SÉCURITÉ : gestion centralisée] Traduit les erreurs en réponses sans exposer de détails internes.
+export function errorHandler(err: unknown, _req: Request, res: Response, next: NextFunction): void {
   if (res.headersSent) {
     next(err);
     return;
   }
 
-  // [FIX : transmettre l'exception originale au logger HTTP sans modifier la réponse publique]
+  // [OBSERVABILITÉ : erreur HTTP] Le logger garde la cause uniquement côté serveur.
   if (err instanceof Error) {
     (res as Response & { err?: Error }).err = err;
   }
 
-  // [CONTRAT API] Renvoie les erreurs métier attendues (401, 403, 404, 409...)
   if (err instanceof AppError) {
-    res.status(err.status).json({
-      error: {
-        code: err.code,
-        message: err.message,
-      },
-    });
+    res.status(err.status).json({ error: { code: err.code, message: err.message } });
     return;
   }
 
-  // [REMÉDIATION - ÉTAPE 2 : Validation serveur] Convertit les erreurs Zod v4 en HTTP 400 générique
   if (err instanceof ZodError) {
-    res.status(400).json({
-      error: {
-        code: "validation_error",
-        message: "Requete invalide",
-      },
-    });
+    res.status(400).json({ error: { code: "validation_error", message: "Requete invalide" } });
     return;
   }
 
-  // [SÉCURITÉ : JSON malformé] Gère les corps JSON invalides rejetés par express.json()
-  if (err instanceof SyntaxError && "status" in err && err.status === 400) {
-    res.status(400).json({
-      error: {
-        code: "invalid_json",
-        message: "Requete invalide",
-      },
-    });
-    return;
+  // [SÉCURITÉ : JSON malformé] Body-parser et les limites de taille restent des erreurs client 4xx.
+  if (typeof err === "object" && err !== null) {
+    const details = err as { status?: unknown; type?: unknown };
+    if (details.status === 400 && (err instanceof SyntaxError || details.type === "entity.parse.failed")) {
+      res.status(400).json({ error: { code: "invalid_request", message: "Requete invalide" } });
+      return;
+    }
+    if (typeof details.status === "number" && details.status >= 400 && details.status < 500) {
+      const status = details.status;
+      const code = status === 413 ? "payload_too_large" : "invalid_request";
+      const message = status === 413 ? "Requete trop volumineuse" : "Requete invalide";
+      res.status(status).json({ error: { code, message } });
+      return;
+    }
   }
 
-  // [SÉCURITÉ : Anti-fuite d'informations] Log serveur minimal sans renvoyer la stack trace au client
+  // [SÉCURITÉ : anti-fuite] Le détail serveur n'est jamais renvoyé au client.
   if (process.env.NODE_ENV !== "test") {
     const detail = err instanceof Error ? `${err.name}: ${err.message}` : "Unknown error";
     console.error(`[internal_error] ${detail}`);
   }
-
-  res.status(500).json({
-    error: {
-      code: "internal_error",
-      message: "Erreur interne du serveur",
-    },
-  });
+  res.status(500).json({ error: { code: "internal_error", message: "Erreur interne du serveur" } });
 }

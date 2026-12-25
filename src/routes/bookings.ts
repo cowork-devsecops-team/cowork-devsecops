@@ -1,0 +1,78 @@
+import type { Request, RequestHandler, Response } from "express";
+import { Router } from "express";
+import { z } from "zod";
+import { AppError } from "../middleware/errors";
+import { InMemoryBookingsRepository, type BookingsRepository } from "../repositories/bookings";
+import { InMemorySpacesRepository, type SpacesRepository } from "../repositories/spaces";
+import { bookingParams, createBookingBody } from "../schemas/bookings";
+
+/**
+ * Point d'intégration du rôle A.
+ * Fichier attendu : src/middleware/auth.ts, export `requireAuth`.
+ * Contrat : répondre 401, ou appeler next() après avoir posé `req.userId`
+ * (UUID de l'utilisateur authentifié). Ce module ne vérifie aucun jeton.
+ */
+export type RequireAuth = RequestHandler;
+
+const userIdSchema = z.uuid();
+
+function authenticationRequired(_req: Request, res: Response): void {
+  res.status(401).json({ error: { code: "unauthorized", message: "Authentification requise" } });
+}
+
+function currentUserId(req: Request): string {
+  const userId = (req as Request & { userId?: unknown }).userId;
+  const parsed = userIdSchema.safeParse(userId);
+  if (!parsed.success) {
+    throw new AppError(401, "unauthorized", "Authentification requise");
+  }
+  return parsed.data;
+}
+
+export function createBookingsRouter(options: {
+  bookings?: BookingsRepository;
+  spaces?: SpacesRepository;
+  requireAuth?: RequireAuth;
+} = {}) {
+  const bookings = options.bookings ?? new InMemoryBookingsRepository();
+  const spaces = options.spaces ?? new InMemorySpacesRepository();
+  const requireAuth = options.requireAuth ?? authenticationRequired;
+  const router = Router();
+
+  router.get("/", requireAuth, async (req, res) => {
+    const userId = currentUserId(req);
+    const userBookings = await bookings.findByUserId(userId);
+    res.json(userBookings);
+  });
+
+  router.post("/", requireAuth, async (req, res) => {
+    const userId = currentUserId(req);
+    const body = createBookingBody.parse(req.body);
+    const space = await spaces.findById(body.spaceId);
+    if (!space) {
+      throw new AppError(404, "not_found", "Ressource introuvable");
+    }
+    const booking = await bookings.create({
+      space,
+      userId,
+      startsAt: new Date(body.startsAt),
+      endsAt: new Date(body.endsAt),
+    });
+    if (!booking) {
+      throw new AppError(409, "conflict", "Créneau déjà réservé");
+    }
+    res.status(201).json(booking);
+  });
+
+  router.get("/:bookingId", requireAuth, async (req, res) => {
+    const userId = currentUserId(req);
+    const { bookingId } = bookingParams.parse(req.params);
+    const booking = await bookings.findById(bookingId);
+    if (!booking || booking.userId !== userId) {
+      throw new AppError(404, "not_found", "Ressource introuvable");
+    }
+    res.json(booking);
+  });
+
+  return router;
+}

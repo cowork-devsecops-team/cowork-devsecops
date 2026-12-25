@@ -12,7 +12,8 @@ Mise a jour : 26 decembre 2026. Tout point non prouve reste "En attente".
 | main | 3500b42, protegee ; 5 workflows verts sur ce SHA ; cd.yml et terraform.yml pas encore sur main |
 | Environnement GitHub staging | Branche `main` seule ; 4 reviewers ; prevent self-review ; bypass admin desactive |
 | Regles de main | Suppression et force-push interdits ; PR + 1 approbation ; 7 checks obligatoires |
-| PR #70 apres push (78f9363) | 17/17 checks verts, dont tests-integration et dast-zap avec --ignore-scripts |
+| PR #70 apres push (78f9363, 7173731, 7ad50c6) | 17/17 checks verts a chaque commit, dont tests-integration et dast-zap avec --ignore-scripts |
+| PR #68 / #69 | 16/16 checks verts chacune ; aucune review |
 | Variables staging | Non verifiables sans droit admin |
 | VM vm-cowork-staging | VM deallocated |
 | Identite OIDC Azure | Creee le 26/12 (5/0/0) ; 2 attributions RBAC verifiees ; aucune derive |
@@ -60,6 +61,50 @@ role personnalise sans data action ; subject `environment:staging`.
 >    sbom, validate et gate-securite, et activer "Dismiss stale approvals".
 > 4. M'envoyer une capture de la page staging montrant les regles et les
 >    noms des 3 variables (valeurs masquees ou hors champ).
+
+## 3 bis. Procedure de fusion et de premier Secure CD
+
+Etat au 26/12 : #68 et #69 a 16/16 checks verts, #70 a 17/17 sur 7ad50c6 ;
+aucune review sur les trois PR (main exige 1 approbation). Test a blanc
+`git merge-tree` contre main 3500b42 : 0 conflit pour les trois branches.
+
+Message a envoyer aux reviewers :
+
+> Bonjour, les PR du Role C sont pretes pour revue, dans cet ordre :
+> #68 (bootstrap Terraform Azure, 27 fichiers), #69 (infrastructure staging,
+> 36 fichiers), #70 (integration B+C et Secure CD, 141 fichiers). Checks :
+> 16/16, 16/16 et 17/17 verts ; aucun conflit avec main. Points a regarder
+> en priorite : `infra/azure/staging/github-oidc.tf` (droits OIDC limites a
+> l'ACR et a la VM), `.github/workflows/cd.yml` (gates, approbations staging)
+> et `infra/azure/deploy/`. Role B : merci de relire `src/` et
+> `tests/integration/` (incident CI #199 documente dans
+> `preuves/azure-integration.md` section 14).
+
+Etapes, chacune soumise a accord :
+
+1. Approbation puis fusion de #68 dans main en **merge commit** (pas de squash
+   ni rebase : #69 et #70 contiennent les commits de #68). Ne pas supprimer la
+   branche `infra/azure-staging` avant le changement de base de #69.
+2. Changer la base de #69 vers `main` ; attendre ses checks ; approbation ;
+   merge commit.
+3. Changer la base de #70 vers `main` ; attendre les 17 checks ; approbation ;
+   merge commit.
+4. Verifier sur le nouveau SHA de main les 6 workflows `push` et les 16 jobs
+   (meme logique que security-gates). Aucun lancement du CD si un job manque.
+5. Verifier que les 3 variables staging existent (noms seulement).
+6. Avec accord et fenetre de test definie : demarrer la VM, verifier
+   PowerState running, sante des conteneurs, volume `cowork-staging_pgdata`,
+   sauvegarde PostgreSQL (`backup-staging.sh`) et digests actuels.
+7. Actions > Secure CD > Run workflow sur `main`. Noter SHA et run ID.
+   Approuver publish-acr puis deploy-azure par un reviewer autre que
+   l'auteur du run.
+8. Controler les marqueurs : ALL_VALIDATED_IMAGES_PUBLISHED,
+   CD_TRANSFER_SUCCESS, CD_AZURE_DEPLOYMENT_SUCCESS, les 5 marqueurs de
+   post-tests et ALL_AZURE_POST_DEPLOYMENT_TESTS_PASSED.
+9. En cas d'echec : arret, diagnostic du job, aucun affaiblissement de gate.
+   Un refus 403 ACR sera traite par un ajustement minimal limite a l'ACR,
+   apres accord.
+10. Desallouer la VM apres les tests, avec accord.
 
 ## 4. Checklist de cloture (conditions cumulatives)
 

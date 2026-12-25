@@ -1,0 +1,9 @@
+# Surcharge staging : image publiee dans ECR, sans build local
+services:
+  api:
+    build: !reset null
+    image: ${API_IMAGE:?API_IMAGE manquant}
+    environment:
+      NODE_ENV: production
+      METRICS_TOKEN: ${METRICS_TOKEN:?METRICS_TOKEN manquant}
+      CORS_ORIGINS: ${STAGING_CORS_ORIGINS:?STAGING_CORS_ORIGINS manquant}

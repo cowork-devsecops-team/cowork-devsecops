@@ -2,6 +2,11 @@ import { useEffect, useState } from 'react';
 import { LoginPage, type AuthUser } from './pages/LoginPage';
 import './styles/cowork.css';
 
+// [FIX : URL API] En développement, le proxy Vite redirige vers localhost:3000.
+// En production, VITE_API_URL (ex: https://api.cowork.example) est injecté au build.
+// Les chemins relatifs fonctionnent dans les deux cas.
+const API = import.meta.env.VITE_API_URL ?? '';
+
 export default function App() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [csrfToken, setCsrfToken] = useState('');
@@ -13,7 +18,7 @@ export default function App() {
       const controller = new AbortController();
       const timeoutId = window.setTimeout(() => controller.abort(), 5000);
       try {
-        const meRes = await fetch('http://localhost:3000/auth/me', {
+        const meRes = await fetch(`${API}/auth/me`, {
           credentials: 'include',
           signal: controller.signal,
         });
@@ -24,7 +29,7 @@ export default function App() {
         const meData = (await meRes.json()) as AuthUser;
         setUser(meData);
 
-        const csrfRes = await fetch('http://localhost:3000/auth/csrf', {
+        const csrfRes = await fetch(`${API}/auth/csrf`, {
           credentials: 'include',
           signal: controller.signal,
         });
@@ -52,7 +57,7 @@ export default function App() {
   const handleLogout = async () => {
     let tokenToSend = csrfToken;
     if (!tokenToSend) {
-      const csrfRes = await fetch('http://localhost:3000/auth/csrf', {
+      const csrfRes = await fetch(`${API}/auth/csrf`, {
         credentials: 'include',
       });
       if (csrfRes.ok) {
@@ -61,7 +66,7 @@ export default function App() {
       }
     }
 
-    await fetch('http://localhost:3000/auth/logout', {
+    await fetch(`${API}/auth/logout`, {
       method: 'POST',
       credentials: 'include',
       headers: {

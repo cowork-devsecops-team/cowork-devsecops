@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
 
+// [FIX : URL API] Chemin relatif → proxy Vite en dev, VITE_API_URL en prod.
+const API = import.meta.env.VITE_API_URL ?? '';
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -34,7 +37,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
     try {
       // [SÉCURITÉ : protection CSRF] Obtient un jeton lié au cookie avant toute mutation d'authentification.
-      const csrfRes = await fetch('http://localhost:3000/auth/csrf', {
+      const csrfRes = await fetch(`${API}/auth/csrf`, {
         credentials: 'include',
       });
       const csrfData = (await csrfRes.json()) as { csrfToken?: string };
@@ -43,7 +46,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         return;
       }
 
-      const res = await fetch(`http://localhost:3000${endpoint}`, {
+      const res = await fetch(`${API}${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

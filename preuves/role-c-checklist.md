@@ -10,7 +10,9 @@ Mise a jour : 26 decembre 2026. Tout point non prouve reste "En attente".
 | PR #69 (staging, base infra/azure-staging) | Ouverte, non fusionnee, mergeable |
 | PR #70 (integration B+C + CD, base infra/azure-staging-resources) | Ouverte ; 17/17 checks verts sur dca0903 |
 | main | 3500b42, protegee ; 5 workflows verts sur ce SHA ; cd.yml et terraform.yml pas encore sur main |
-| Environnement GitHub staging | Present ; regles branch_policy et required_reviewers |
+| Environnement GitHub staging | Branche `main` seule ; 4 reviewers ; prevent self-review ; bypass admin desactive |
+| Regles de main | Suppression et force-push interdits ; PR + 1 approbation ; 7 checks obligatoires |
+| PR #70 apres push (78f9363) | 17/17 checks verts, dont tests-integration et dast-zap avec --ignore-scripts |
 | Variables staging | Non verifiables sans droit admin |
 | VM vm-cowork-staging | VM deallocated |
 | Identite OIDC Azure | Non creee ; plan frais 5 ajouts / 0 / 0 |
@@ -30,9 +32,12 @@ Mise a jour : 26 decembre 2026. Tout point non prouve reste "En attente".
 | Matrice OWASP A02/A03/A04 | Ecrite | `docs/securite/role-c-owasp-matrix.md` |
 
 Tests d'integration PostgreSQL : non relances localement (Node absent sur
-l'hote ; le globalSetup lance Docker avec des chemins hote). Le code
-applicatif est identique a dca0903 (12/12 en CI) ; la CI de la PR #70 les
-relance apres le push.
+l'hote ; le globalSetup lance Docker avec des chemins hote). Relances par la
+CI de la PR #70 sur 78f9363 : tests-integration success.
+
+Plan OIDC re-audite le 26/12 (`terraform show -json oidc.tfplan`) :
+applyable, 13 no-op, 5 create, 0 update/delete ; scopes ACR seul et VM seule ;
+role personnalise sans data action ; subject `environment:staging`.
 
 ## 3. Message a transmettre a l'administrateur GitHub
 
@@ -58,7 +63,7 @@ relance apres le push.
 | 1 | PR #68, #69, #70 approuvees et fusionnees ; main a jour | En attente |
 | 2 | 16 jobs obligatoires verts sur le SHA exact de main | En attente (terraform.yml absent de main) |
 | 3 | terraform apply OIDC (plan frais relu) | En attente d'accord |
-| 4 | Variables staging + reviewer confirmes | En attente admin |
+| 4 | Variables staging + reviewer confirmes | Reviewer confirme ; variables en attente (apres apply) |
 | 5 | Premier Secure CD : 5 jobs verts | En attente |
 | 6 | Trois images deployees par digest ACR | En attente (CD) |
 | 7 | Post-tests Azure (5 marqueurs + ALL_AZURE_POST_DEPLOYMENT_TESTS_PASSED) | En attente (CD) |

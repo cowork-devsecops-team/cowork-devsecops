@@ -88,6 +88,29 @@ Total : 16 controles obligatoires.
 Le CD refuse de poursuivre si un controle requis
 est absent ou si son resultat n'est pas success.
 
+### Pre-verification du 26/12/2026 (lecture seule)
+
+Comparaison des noms de jobs attendus par security-gates
+avec les fichiers de workflow :
+
+| Workflow | main (3500b42) | integration (78f9363) |
+|---|---|---|
+| ci.yml | tests-integration absent | 5/5 jobs presents |
+| security-scans.yml | 5/5 | 5/5 |
+| sast.yml, dast.yml, secrets.yml | conformes | conformes |
+| terraform.yml | pas de declencheur push main | push main ajoute |
+
+Consequence : un CD lance aujourd'hui sur main serait bloque
+par security-gates (tests-integration et terraform.yml
+manquants pour le SHA). C'est le comportement attendu. Apres la
+fusion de la chaine #68 -> #69 -> #70, le push sur main declenchera
+les 6 workflows et les 16 jobs.
+
+Une simulation du job via l'API publique GitHub a confirme le
+blocage sur 3500b42 ; une partie des appels a ete limitee par le
+quota non authentifie (60 requetes/heure). Elle ne remplace pas un
+run reel du CD.
+
 Les resultats doivent correspondre au SHA exact
 du commit selectionne.
 
@@ -205,11 +228,35 @@ Parametres de federation :
   repo:cowork-devsecops-team/cowork-devsecops:environment:staging
 
 L'environnement GitHub staging est cree.
-Les branches autorisees sont limitees a main,
-selon la confirmation de l'administrateur du depot.
 
-La disponibilite et la configuration du Required reviewer
-restent a confirmer.
+Protections lues le 26/12/2026 via l'API publique GitHub
+(`GET /environments/staging`, `/deployment-branch-policies`) :
+
+| Regle | Valeur |
+|---|---|
+| Branches de deploiement | Politique personnalisee : `main` uniquement |
+| Required reviewers | 4 utilisateurs de l'equipe |
+| Prevent self-review | Active : l'auteur du run ne peut pas s'auto-approuver |
+| Bypass administrateur | Desactive (`can_admins_bypass=false`) |
+
+Les deux jobs publish-acr et deploy-azure utilisent
+l'environnement staging : une approbation est demandee
+pour chacun.
+
+Regles de la branche main (`GET /rules/branches/main`) :
+
+- Suppression interdite, force-push interdit.
+- Pull request obligatoire, 1 approbation.
+- 7 checks obligatoires : lint, tests, secrets-scan,
+  openapi-valide, sast-semgrep, sast-codeql, image-scan.
+
+Les 9 autres jobs (tests-integration, dast-zap, gitleaks,
+npm-audit, osv-scanner, trivy, sbom, validate, gate-securite)
+ne bloquent pas une fusion. Le job security-gates du CD
+les exige tous en succes sur le SHA de main avant deploiement :
+un echec n'est donc pas deployable. Recommandation a l'admin :
+les ajouter aux checks obligatoires et activer
+"dismiss stale reviews".
 
 ### Variables GitHub
 
@@ -422,7 +469,7 @@ une execution complete du workflow GitHub Actions.
 ## 15. Limites et risques residuels
 
 - Terraform apply OIDC non execute.
-- Required reviewer a confirmer.
+- Checks de main non tous obligatoires (7/16) ; compense par security-gates.
 - Variables GitHub staging non configurees.
 - Authentification OIDC reelle non testee.
 - Permissions Azure minimales a confirmer en execution.
@@ -452,7 +499,7 @@ une execution complete du workflow GitHub Actions.
 | Validation statique CD | Validee |
 | Environnement GitHub staging | Cree |
 | Restriction a main | Confirmee par administrateur |
-| Required reviewer | Regle presente (API publique, 26/12) ; reviewer a confirmer |
+| Required reviewer | Confirme (4 reviewers, prevent self-review, 26/12) |
 | Identite OIDC Azure | Planifiee, plan frais du 26/12 (5/0/0) |
 | Variables OIDC | En attente |
 | Execution CD de bout en bout | En attente |

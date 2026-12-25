@@ -48,7 +48,7 @@ non execute.
 | Vol de cles privees | VM | Cles TLS mode 600, proprietaires 70 et 101 | Controle des permissions | `azure-final-tls-permissions-volume-pass.jpg` | Valide | Cles des CA sur la VM (root) |
 | Secrets en clair | Code, images, state | Key Vault RBAC + identite managee ; aucun secret dans Terraform | Recuperation sans affichage, Gitleaks | `azure-staging-keyvault-secrets.jpg` | Valide | Secrets visibles par un admin Docker de la VM |
 | State Terraform expose | Storage Account | Chiffrement infrastructure, cle partagee desactivee, TLS 1.2, versioning, RBAC | Tests lock et acces | `azure-bootstrap-storage-security.jpg`, `azure-backend-remote-state.jpg` | Valide | Acces reseau public (authentifie) |
-| Secret CI long terme | GitHub -> Azure | OIDC federe, aucun client secret | Authentification reelle | A produire : `azure-cd-oidc-login-pass.jpg` | En attente | Apres apply et variables staging |
+| Secret CI long terme | GitHub -> Azure | OIDC federe (subject `environment:staging`), aucun client secret ; 2 roles a scope ressource | Apply + verification RBAC ; authentification reelle au premier CD | `azure-oidc-apply-verification.txt` ; a produire : `azure-cd-oidc-login-pass.jpg` | Partiel | Login reel en attente des variables staging |
 
 ## Inventaire npm ci (critere P2)
 

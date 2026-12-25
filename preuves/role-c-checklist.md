@@ -15,7 +15,7 @@ Mise a jour : 26 decembre 2026. Tout point non prouve reste "En attente".
 | PR #70 apres push (78f9363) | 17/17 checks verts, dont tests-integration et dast-zap avec --ignore-scripts |
 | Variables staging | Non verifiables sans droit admin |
 | VM vm-cowork-staging | VM deallocated |
-| Identite OIDC Azure | Non creee ; plan frais 5 ajouts / 0 / 0 |
+| Identite OIDC Azure | Creee le 26/12 (5/0/0) ; 2 attributions RBAC verifiees ; aucune derive |
 
 ## 2. Travaux realises le 26/12
 
@@ -41,20 +41,25 @@ role personnalise sans data action ; subject `environment:staging`.
 
 ## 3. Message a transmettre a l'administrateur GitHub
 
-> Bonjour, pour activer le Secure CD du Role C, merci de :
+> Bonjour, l'identite Azure dediee a GitHub Actions (OIDC) est creee pour
+> l'environnement staging. Pour activer le Secure CD du Role C, merci de :
 >
-> 1. Confirmer dans Settings > Environments > staging :
->    - Deployment branches : uniquement `main` ;
->    - Required reviewers : au moins un reviewer disponible (autre que
->      l'auteur du run si possible), "Prevent self-review" active si possible.
-> 2. Apres le `terraform apply` OIDC, creer dans l'environnement staging
->    (Variables, pas Secrets) : `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
->    `AZURE_SUBSCRIPTION_ID`. Je transmettrai les valeurs en prive.
->    Aucun client secret Azure n'est necessaire.
-> 3. Confirmer la protection de `main` : PR obligatoire, au moins une
->    approbation, checks obligatoires, pas de force-push ni de bypass.
-> 4. M'envoyer une capture de la page staging (regles + noms des variables,
->    sans valeurs).
+> 1. Dans Settings > Environments > staging > **Environment variables**
+>    (et non Environment secrets), creer les 3 variables suivantes avec les
+>    valeurs que je t'envoie en message prive :
+>    `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
+>    Ce sont des identifiants publics, pas des mots de passe ; aucun client
+>    secret Azure n'est utilise. Ne pas les creer au niveau du depot :
+>    seuls les jobs de l'environnement staging doivent les recevoir.
+> 2. Conserver les protections actuelles de staging (verifiees le 26/12) :
+>    branche `main` uniquement, 4 reviewers, "Prevent self-review" actif,
+>    pas de bypass administrateur. Le Secure CD demandera 2 approbations
+>    (publication ACR puis deploiement).
+> 3. Recommande : ajouter aux checks obligatoires de `main` les jobs
+>    tests-integration, dast-zap, gitleaks, npm-audit, osv-scanner, trivy,
+>    sbom, validate et gate-securite, et activer "Dismiss stale approvals".
+> 4. M'envoyer une capture de la page staging montrant les regles et les
+>    noms des 3 variables (valeurs masquees ou hors champ).
 
 ## 4. Checklist de cloture (conditions cumulatives)
 
@@ -62,8 +67,8 @@ role personnalise sans data action ; subject `environment:staging`.
 |---|---|---|
 | 1 | PR #68, #69, #70 approuvees et fusionnees ; main a jour | En attente |
 | 2 | 16 jobs obligatoires verts sur le SHA exact de main | En attente (terraform.yml absent de main) |
-| 3 | terraform apply OIDC (plan frais relu) | En attente d'accord |
-| 4 | Variables staging + reviewer confirmes | Reviewer confirme ; variables en attente (apres apply) |
+| 3 | terraform apply OIDC (plan frais relu) | Valide le 26/12 (`azure-oidc-apply-verification.txt`) |
+| 4 | Variables staging + reviewer confirmes | Reviewer confirme ; variables en attente de l'admin |
 | 5 | Premier Secure CD : 5 jobs verts | En attente |
 | 6 | Trois images deployees par digest ACR | En attente (CD) |
 | 7 | Post-tests Azure (5 marqueurs + ALL_AZURE_POST_DEPLOYMENT_TESTS_PASSED) | En attente (CD) |

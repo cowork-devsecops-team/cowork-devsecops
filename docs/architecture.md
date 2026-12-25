@@ -113,8 +113,10 @@ L'identite OIDC n'a ni Owner, ni Contributor, ni acces direct au Key Vault.
 Run Command permet toutefois d'executer du code root sur la VM : la protection
 de `main` et de l'environnement `staging` fait partie du controle.
 
-Etat : l'identite OIDC et ses roles sont **planifies** (plan Terraform 5 ajouts,
-0 modification, 0 destruction) ; ils deviennent actifs apres `terraform apply`.
+Etat : l'identite OIDC, son credential federe et ses 2 attributions sont
+**crees** depuis le 26/12/2026 (5 ajouts, 0 modification, 0 destruction,
+aucune derive). L'authentification reelle depuis GitHub reste a prouver au
+premier Secure CD.
 
 ## 3. Stockage et chiffrement
 

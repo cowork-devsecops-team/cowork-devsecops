@@ -338,6 +338,39 @@ Preuve : [Plan OIDC regenere, GUID masques](azure-oidc-terraform-plan-fresh.txt)
 
 Etat de la VM verifie avant le plan : VM deallocated.
 
+### Application du 26 decembre 2026
+
+Pre-controles avant apply :
+
+- Abonnement et tenant actifs identiques a ceux du plan.
+- Tous les scopes du plan dans ce meme abonnement.
+- Plan inchange : create=5, no-op=13, aucune modification
+  ni destruction.
+
+| Controle | Resultat |
+|---|---|
+| terraform apply oidc.tfplan | Apply complete! 5 added, 0 changed, 0 destroyed |
+| Credential federe | 1 : github-staging, issuer GitHub, subject environment:staging, audience api://AzureADTokenExchange |
+| Attributions RBAC de l'identite | 2 exactement : AcrPush (ACR) et CoWork Staging VM Deployment (VM) |
+| Attributions abonnement / groupe de ressources | 0 |
+| Role personnalise | 2 actions, 0 notActions, 0 dataActions, assignable au seul groupe staging |
+| Derive apres apply | Aucune (plan code 0, 18 ressources rafraichies) |
+| VM | Restee desallouee |
+| Fichier oidc.tfplan local | Supprime apres validation |
+
+Preuve : [Apply, RBAC et derive, GUID masques](azure-oidc-apply-verification.txt)
+
+Notes :
+
+- La lecture RBAC par `--assignee` echoue (AADSTS530035) :
+  les security defaults du tenant bloquent l'appel Microsoft
+  Graph depuis la session CLI. La verification a ete faite
+  via ARM seul, en filtrant sur principalId, sans modifier
+  la politique de securite.
+- AzureRM 4.81.0 signale que `parent_id` est renomme
+  `user_assigned_identity_id` (suppression en v5.0). A traiter
+  dans une PR distincte avec un plan relu ; aucun impact actuel.
+
 Risque a surveiller au premier CD : `az acr login --name` et
 `az acr repository show` peuvent exiger une lecture ARM ou des
 metadonnees que le role AcrPush ne couvre pas. En cas de refus 403,
@@ -468,7 +501,6 @@ une execution complete du workflow GitHub Actions.
 
 ## 15. Limites et risques residuels
 
-- Terraform apply OIDC non execute.
 - Checks de main non tous obligatoires (7/16) ; compense par security-gates.
 - Variables GitHub staging non configurees.
 - Authentification OIDC reelle non testee.
@@ -500,8 +532,8 @@ une execution complete du workflow GitHub Actions.
 | Environnement GitHub staging | Cree |
 | Restriction a main | Confirmee par administrateur |
 | Required reviewer | Confirme (4 reviewers, prevent self-review, 26/12) |
-| Identite OIDC Azure | Planifiee, plan frais du 26/12 (5/0/0) |
-| Variables OIDC | En attente |
+| Identite OIDC Azure | Creee le 26/12 ; RBAC verifie ; sans derive |
+| Variables OIDC | Valeurs transmises a l'admin ; creation en attente |
 | Execution CD de bout en bout | En attente |
 
 ## 17. Conclusion

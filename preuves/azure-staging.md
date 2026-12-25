@@ -232,3 +232,30 @@ Aucune ressource Azure modifiee par cette correction.
 - L'ancien volume d'authentification est conserve
   temporairement pour permettre un retour arriere.
 - Les images de base restent referencees par version.
+
+### Validation des gates GitHub apres correction
+
+Le commit c1a6cf9 de la PR #69 a obtenu 16 checks
+reussis sur 16, notamment :
+
+- Terraform validate : PASS.
+- Terraform gate-securite : PASS.
+- Security-scans Trivy : PASS.
+- SAST, DAST, Gitleaks, SBOM et image-scan : PASS.
+
+La correction a egalement ete reportee dans la PR #68
+via le commit f4b8576 : 16 checks reussis sur 16.
+
+Aucune exception de securite ajoutee pour DS-0002.
+
+### Preuves complementaires
+
+- [Correction DS-0002 - Terraform gate](azure-staging-trivy-ds0002-fixed.jpg)
+- [Security-scans Trivy valide](azure-staging-security-scans-pass.jpg)
+- [PR 69 - 16 checks reussis](azure-staging-pr69-checks.jpg)
+
+Les branches Bootstrap et Staging ont ete synchronisees
+sans conflit. Aucune ressource Azure modifiee.
+
+Ces validations concernent l'infrastructure et la CI.
+Le deploiement applicatif reel reste a finaliser.

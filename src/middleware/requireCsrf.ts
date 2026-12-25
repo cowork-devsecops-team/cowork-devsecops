@@ -42,3 +42,17 @@ export function requireCsrf(req: Request, _res: Response, next: NextFunction): v
 
   next();
 }
+
+// [SÉCURITÉ : CSRF global] Applique requireCsrf uniquement sur les méthodes mutantes
+// (POST, PUT, PATCH, DELETE) ; GET, HEAD et OPTIONS sont exemptés.
+// Ce helper est utilisé à la fois dans createApp() et dans les apps Express de test,
+// ce qui permet à CodeQL de tracer le middleware CSRF depuis cookieParser() jusqu'aux handlers.
+const CSRF_SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+export function csrfOnMutations(req: Request, res: Response, next: NextFunction): void {
+  if (CSRF_SAFE_METHODS.has(req.method)) {
+    next();
+    return;
+  }
+  requireCsrf(req, res, next);
+}

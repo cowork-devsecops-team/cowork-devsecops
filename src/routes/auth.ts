@@ -1,4 +1,4 @@
-import { Router, Request, Response, NextFunction } from "express";
+import { Router, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -16,26 +16,12 @@ import {
   CSRF_COOKIE_NAME,
   CSRF_COOKIE_OPTIONS,
   generateCsrfToken,
-  requireCsrf,
 } from "../middleware/requireCsrf";
 import { loginSchema, registerSchema } from "../schemas/auth";
 import { logAuthAudit } from "../auditLogger";
 import { loginRateLimitStore } from "../middleware/loginRateLimit";
 
 export const authRouter = Router();
-
-// [SÉCURITÉ : CSRF global sur le router auth] Applique requireCsrf à toutes les méthodes mutantes
-// du router (POST, PUT, PATCH, DELETE) ; les GET restent libres pour /csrf et /me.
-// Ce middleware au niveau du router satisfait l'analyse de flux statique de CodeQL.
-const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
-function csrfOnMutations(req: Request, res: Response, next: NextFunction): void {
-  if (SAFE_METHODS.has(req.method)) {
-    next();
-    return;
-  }
-  requireCsrf(req, res, next);
-}
-authRouter.use(csrfOnMutations);
 
 const SESSION_MAX_AGE_MS = 60 * 60 * 1000;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString("hex"), 10);

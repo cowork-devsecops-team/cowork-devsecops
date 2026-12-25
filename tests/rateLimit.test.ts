@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import request from "supertest";
 import type { Logger } from "pino";
 import { createApp } from "../src/app";
@@ -5,6 +6,15 @@ import { db } from "../src/db";
 import { config } from "../src/config";
 import { createLogger } from "../src/logger";
 import { resetLoginRateLimitForTests } from "../src/middleware/loginRateLimit";
+import { CSRF_COOKIE_NAME } from "../src/middleware/requireCsrf";
+
+// [TEST : protection CSRF] Les tentatives de connexion portent le cookie et l'en-tête associés.
+function loginPost(app: ReturnType<typeof createApp>) {
+  const csrfToken = randomBytes(32).toString("hex");
+  return request(app).post("/auth/login")
+    .set("Cookie", `${CSRF_COOKIE_NAME}=${csrfToken}`)
+    .set("X-CSRF-Token", csrfToken);
+}
 
 // [TEST : journal d'audit] Capture les lignes Pino sans écrire de secret dans les preuves.
 function captureLogger(): { logger: Logger; entries: () => Record<string, unknown>[]; raw: () => string } {
@@ -31,8 +41,7 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
     const expectedProxyWarning = jest.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       for (let i = 0; i < config.loginRateLimitMax + 1; i++) {
-        results.push(await request(app)
-          .post("/auth/login")
+        results.push(await loginPost(app)
           .set("X-Forwarded-For", `198.51.100.${i + 1}`)
           .send({ email: "unknown-rate-limit@cowork.local", password: `WrongPass-${i}!` }));
       }
@@ -58,8 +67,8 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
     const captured = captureLogger();
     const app = createApp({ logger: captured.logger });
     const known = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
-    const knownResponse = await request(app).post("/auth/login").send({ email: "test@cowork.ma", password: "BadPass-known" });
-    const unknownResponse = await request(app).post("/auth/login").send({ email: "nobody@cowork.local", password: "BadPass-unknown" });
+    const knownResponse = await loginPost(app).send({ email: "test@cowork.ma", password: "BadPass-known" });
+    const unknownResponse = await loginPost(app).send({ email: "nobody@cowork.local", password: "BadPass-unknown" });
 
     expect(knownResponse.status).toBe(401);
     expect(unknownResponse.status).toBe(401);
@@ -86,7 +95,7 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
     const captured = captureLogger();
     const app = createApp({ logger: captured.logger });
     const user = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
-    const response = await request(app).post("/auth/login").send({ email: "test@cowork.ma", password: "Password123!" });
+    const response = await loginPost(app).send({ email: "test@cowork.ma", password: "Password123!" });
     expect(response.status).toBe(200);
 
     const success = captured.entries().find((entry) => entry.event === "AUTH_SUCCESS");
@@ -102,7 +111,7 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
     const app = createApp({ logger: captured.logger });
     let last: request.Response | undefined;
     for (let i = 0; i <= config.loginRateLimitMax; i++) {
-      last = await request(app).post("/auth/login")
+      last = await loginPost(app)
         .set("X-Forwarded-For", `203.0.113.${i + 1}`)
         .send({ email: "rate-limit@cowork.local", password: `NeverLog-${i}!` });
     }

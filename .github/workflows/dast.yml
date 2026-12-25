@@ -27,6 +27,8 @@ jobs:
       - name: Demarrer l'API
         run: |
           export QR_SIGNING_KEY="$(openssl rand -hex 32)"
+          # [TEST : démarrage DAST] La configuration exige une clé JWT éphémère.
+          export JWT_SECRET="$(openssl rand -hex 32)"
           # ZAP envoie des centaines de requetes : on releve la limite pour ce scan seulement.
           export RATE_LIMIT_MAX=100000
           nohup node dist/server.js > api.log 2>&1 &

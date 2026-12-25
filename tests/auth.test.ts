@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import rateLimit from "express-rate-limit";
 import request from "supertest";
 import jwt from "jsonwebtoken";
 import cookieParser from "cookie-parser";
@@ -6,17 +8,49 @@ import { createApp } from "../src/app";
 import { db } from "../src/db";
 import { config } from "../src/config";
 import { requireAuth, SESSION_COOKIE_NAME } from "../src/middleware/requireAuth";
+import { CSRF_COOKIE_NAME, requireCsrf } from "../src/middleware/requireCsrf";
 import { requireRole } from "../src/middleware/requireRole";
 import { errorHandler } from "../src/middleware/errors";
 import { resetLoginRateLimitForTests } from "../src/middleware/loginRateLimit";
 
 const app = createApp();
 
+// [TEST : signatures JWT] Centralise les tokens de test sans secret codé en dur.
+function createTestToken(
+  payload: jwt.JwtPayload,
+  signingKey = config.jwtSecret,
+  options: jwt.SignOptions = {},
+): string {
+  return jwt.sign(payload, signingKey, { ...options, algorithm: "HS256" });
+}
+
+// [TEST : protection CSRF] Les mutations d'auth utilisent le même couple cookie/en-tête que le navigateur.
+function authPost(path: string) {
+  const csrfToken = randomBytes(32).toString("hex");
+  return request(app).post(path)
+    .set("Cookie", `${CSRF_COOKIE_NAME}=${csrfToken}`)
+    .set("X-CSRF-Token", csrfToken);
+}
+
 // [TEST : endpoint RBAC isolé] Expose un endpoint protégé pour valider les réponses 401/403/200.
 const rbacApp = express();
 rbacApp.use(cookieParser());
-rbacApp.get("/admin", requireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
+rbacApp.post("/admin", rateLimit({
+  windowMs: config.authRateLimitWindowMs,
+  limit: config.authRateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+}), requireCsrf, requireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
 rbacApp.use(errorHandler);
+
+// [TEST : route RBAC] Construit une requête mutante protégée avec cookie CSRF synchronisé.
+function rbacPost(sessionToken?: string) {
+  const csrfToken = randomBytes(32).toString("hex");
+  const sessionCookie = sessionToken ? `; ${SESSION_COOKIE_NAME}=${sessionToken}` : "";
+  return request(rbacApp).post("/admin")
+    .set("Cookie", `${CSRF_COOKIE_NAME}=${csrfToken}${sessionCookie}`)
+    .set("X-CSRF-Token", csrfToken);
+}
 
 function getSetCookies(res: request.Response): string[] {
   const raw = res.headers["set-cookie"];
@@ -35,12 +69,10 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   });
 
   it("Étape 1 : retourne le même message générique pour email inconnu et mauvais mot de passe", async () => {
-    const resUnknown = await request(app)
-      .post("/auth/login")
+    const resUnknown = await authPost("/auth/login")
       .send({ email: "inconnu@cowork.ma", password: "WrongPassword!" });
 
-    const resWrongPass = await request(app)
-      .post("/auth/login")
+    const resWrongPass = await authPost("/auth/login")
       .send({ email: "test@cowork.ma", password: "WrongPassword!" });
 
     expect(resUnknown.status).toBe(401);
@@ -56,12 +88,10 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   });
 
   it("Étape 2 : bloque l'injection SQL ' OR 1=1 -- et l'apostrophe isolée", async () => {
-    const resSqli = await request(app)
-      .post("/auth/login")
+    const resSqli = await authPost("/auth/login")
       .send({ email: "' OR 1=1 --", password: "wrong" });
 
-    const resQuote = await request(app)
-      .post("/auth/login")
+    const resQuote = await authPost("/auth/login")
       .send({ email: "'", password: "wrong" });
 
     expect(resSqli.status).toBe(400);
@@ -73,12 +103,10 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   });
 
   it("Étape 2 : bloque le bypass de validation client et le mot de passe de 11 caractères", async () => {
-    const resInvalid = await request(app)
-      .post("/auth/register")
+    const resInvalid = await authPost("/auth/register")
       .send({ email: "pas-un-email", password: "1" });
 
-    const resShort = await request(app)
-      .post("/auth/register")
+    const resShort = await authPost("/auth/register")
       .send({ email: "court@cowork.ma", password: "ShortPass1!" });
 
     expect(resInvalid.status).toBe(400);
@@ -88,16 +116,13 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   });
 
   it("Étape 2 (OpenAPI) : gère le champ name optionnel et rejette > 100 caractères", async () => {
-    const resWithName = await request(app)
-      .post("/auth/register")
+    const resWithName = await authPost("/auth/register")
       .send({ email: "alice@cowork.ma", password: "Password123!", name: "Alice CoWork" });
 
-    const resWithoutName = await request(app)
-      .post("/auth/register")
+    const resWithoutName = await authPost("/auth/register")
       .send({ email: "sansnom@cowork.ma", password: "Password123!" });
 
-    const resTooLong = await request(app)
-      .post("/auth/register")
+    const resTooLong = await authPost("/auth/register")
       .send({ email: "long@cowork.ma", password: "Password123!", name: "a".repeat(101) });
 
     expect(resWithName.status).toBe(201);
@@ -108,8 +133,7 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   });
 
   it("Étape 2 : rejette les champs inattendus (z.strictObject)", async () => {
-    const res = await request(app)
-      .post("/auth/register")
+    const res = await authPost("/auth/register")
       .send({
         email: "extra@cowork.ma",
         password: "Password123!",
@@ -125,7 +149,7 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
     "Étape 4 : rejette les champs de privilège $role",
     async (privilegeFields) => {
       const email = `step4-${Math.random()}@cowork.ma`;
-      const res = await request(app).post("/auth/register").send({
+      const res = await authPost("/auth/register").send({
         email,
         password: "Password123!",
         ...privilegeFields,
@@ -138,7 +162,7 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   // [TEST : rôle forcé en base] Une inscription valide crée toujours un compte user.
   it("Étape 4 : attribue le rôle user à toute inscription valide", async () => {
     const email = `step4-user-${Math.random()}@cowork.ma`;
-    const res = await request(app).post("/auth/register").send({ email, password: "Password123!" });
+    const res = await authPost("/auth/register").send({ email, password: "Password123!" });
     const row = db.prepare("SELECT role FROM users WHERE email = ?").get(email) as { role: string };
     expect(res.status).toBe(201);
     expect(row.role).toBe("user");
@@ -146,7 +170,7 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
 
   // [TEST : identité serveur] Les en-têtes et paramètres client ne modifient jamais le rôle SQLite.
   it("Étape 4 : ignore les rôles falsifiés côté client sur /auth/me", async () => {
-    const login = await request(app).post("/auth/login").send({ email: "test@cowork.ma", password: "Password123!" });
+    const login = await authPost("/auth/login").send({ email: "test@cowork.ma", password: "Password123!" });
     const session = getCookiePair(getSetCookies(login), SESSION_COOKIE_NAME) as string;
     const res = await request(app).get("/auth/me?role=admin").set("Cookie", session)
       .set("X-Role", "admin").set("X-User-Role", "admin").send({ role: "admin" });
@@ -157,8 +181,8 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   // [TEST : robustesse de session] Une signature invalide, une mauvaise clé ou une expiration donne 401.
   it.each([
     ["malformed", "not-a-jwt"],
-    ["mauvaise clé", jwt.sign({ sub: "x", role: "manager" }, "wrong-secret", { algorithm: "HS256" })],
-    ["expiré", jwt.sign({ sub: "x", role: "user", exp: 1 }, config.jwtSecret, { algorithm: "HS256" })],
+    ["mauvaise clé", createTestToken({ sub: "x", role: "manager" }, randomBytes(32).toString("hex"))],
+    ["expiré", createTestToken({ sub: "x", role: "user", exp: 1 })],
   ])("Étape 4 : refuse un cookie %s", async (_label, token) => {
     const res = await request(app).get("/auth/me").set("Cookie", `${SESSION_COOKIE_NAME}=${token}`);
     expect(res.status).toBe(401);
@@ -167,28 +191,27 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   // [TEST : claim non fiable] Un rôle privilégié dans le JWT est remplacé par le rôle SQLite.
   it("Étape 4 : refuse l'accès manager si le rôle SQLite est user", async () => {
     const user = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
-    const token = jwt.sign({ sub: user.id, role: "manager" }, config.jwtSecret, { algorithm: "HS256", expiresIn: "1h" });
-    const res = await request(rbacApp).get("/admin").set("Cookie", `${SESSION_COOKIE_NAME}=${token}`);
+    const token = createTestToken({ sub: user.id, role: "manager" }, config.jwtSecret, { expiresIn: "1h" });
+    const res = await rbacPost(token);
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("forbidden");
   });
 
   // [TEST : RBAC serveur] Seul un rôle manager en base franchit la route protégée.
   it("Étape 4 : autorise manager promu directement en base et refuse l'absence de session", async () => {
-    expect((await request(rbacApp).get("/admin")).status).toBe(401);
+    expect((await rbacPost()).status).toBe(401);
     const user = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
     db.prepare("UPDATE users SET role = 'manager' WHERE id = ?").run(user.id);
     try {
-      const token = jwt.sign({ sub: user.id, role: "manager" }, config.jwtSecret, { algorithm: "HS256", expiresIn: "1h" });
-      expect((await request(rbacApp).get("/admin").set("Cookie", `${SESSION_COOKIE_NAME}=${token}`)).status).toBe(200);
+      const token = createTestToken({ sub: user.id, role: "manager" }, config.jwtSecret, { expiresIn: "1h" });
+      expect((await rbacPost(token)).status).toBe(200);
     } finally {
       db.prepare("UPDATE users SET role = 'user' WHERE id = ?").run(user.id);
     }
   });
 
   it("Étape 3 : login place le JWT en cookie HttpOnly, Secure, SameSite=Strict (absent du JSON)", async () => {
-    const res = await request(app)
-      .post("/auth/login")
+    const res = await authPost("/auth/login")
       .send({ email: "test@cowork.ma", password: "Password123!" });
 
     expect(res.status).toBe(200);
@@ -220,8 +243,7 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
       .set("Authorization", "Bearer fake-token");
     expect(resBearerOnly.status).toBe(401);
 
-    const loginRes = await request(app)
-      .post("/auth/login")
+    const loginRes = await authPost("/auth/login")
       .send({ email: "test@cowork.ma", password: "Password123!" });
 
     const sessionPair = getCookiePair(getSetCookies(loginRes), "cowork_session");
@@ -236,8 +258,7 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
   });
 
   it("Étape 3 : /auth/logout bloque sans token CSRF valide (403) et vide les cookies avec CSRF valide", async () => {
-    const loginRes = await request(app)
-      .post("/auth/login")
+    const loginRes = await authPost("/auth/login")
       .send({ email: "test@cowork.ma", password: "Password123!" });
 
     const cookies = getSetCookies(loginRes);

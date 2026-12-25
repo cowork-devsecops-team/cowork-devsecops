@@ -51,7 +51,7 @@ authRouter.post("/register", rateLimit({
   limit: config.authRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-}), async (req: Request, res: Response) => {
+}), requireCsrf, async (req: Request, res: Response) => {
   const { email, password, name } = registerSchema.parse(req.body ?? {});
 
   const newUser = {
@@ -97,7 +97,7 @@ authRouter.post("/login", rateLimit({
       },
     });
   },
-}), async (req: Request, res: Response) => {
+}), requireCsrf, async (req: Request, res: Response) => {
   const { email, password } = loginSchema.parse(req.body ?? {});
 
   const user = db

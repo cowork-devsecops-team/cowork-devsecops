@@ -33,9 +33,22 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         : { email, password };
 
     try {
+      // [SÉCURITÉ : protection CSRF] Obtient un jeton lié au cookie avant toute mutation d'authentification.
+      const csrfRes = await fetch('http://localhost:3000/auth/csrf', {
+        credentials: 'include',
+      });
+      const csrfData = (await csrfRes.json()) as { csrfToken?: string };
+      if (!csrfRes.ok || !csrfData.csrfToken) {
+        setError('Impossible de valider la protection de la requête.');
+        return;
+      }
+
       const res = await fetch(`http://localhost:3000${endpoint}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRF-Token': csrfData.csrfToken,
+        },
         credentials: 'include',
         body: JSON.stringify(payload),
       });

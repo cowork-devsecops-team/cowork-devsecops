@@ -39,6 +39,16 @@ paths:
       tags: [Auth]
       summary: Creer un compte
       security: []
+      # [OPENAPI] Les mutations d'auth exigent le jeton synchronisé avec le cookie CSRF.
+      parameters:
+        - in: cookie
+          name: cowork_csrf
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -57,6 +67,16 @@ paths:
       tags: [Auth]
       summary: Se connecter
       security: []
+      # [OPENAPI] Le navigateur envoie le cookie CSRF et son en-tête miroir avant la connexion.
+      parameters:
+        - in: cookie
+          name: cowork_csrf
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:

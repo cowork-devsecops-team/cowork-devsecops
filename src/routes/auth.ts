@@ -1,4 +1,4 @@
-import { Router, Request, Response } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
@@ -23,6 +23,19 @@ import { logAuthAudit } from "../auditLogger";
 import { loginRateLimitStore } from "../middleware/loginRateLimit";
 
 export const authRouter = Router();
+
+// [SÉCURITÉ : CSRF global sur le router auth] Applique requireCsrf à toutes les méthodes mutantes
+// du router (POST, PUT, PATCH, DELETE) ; les GET restent libres pour /csrf et /me.
+// Ce middleware au niveau du router satisfait l'analyse de flux statique de CodeQL.
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+function csrfOnMutations(req: Request, res: Response, next: NextFunction): void {
+  if (SAFE_METHODS.has(req.method)) {
+    next();
+    return;
+  }
+  requireCsrf(req, res, next);
+}
+authRouter.use(csrfOnMutations);
 
 const SESSION_MAX_AGE_MS = 60 * 60 * 1000;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString("hex"), 10);
@@ -51,7 +64,7 @@ authRouter.post("/register", rateLimit({
   limit: config.authRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-}), requireCsrf, async (req: Request, res: Response) => {
+}), async (req: Request, res: Response) => {
   const { email, password, name } = registerSchema.parse(req.body ?? {});
 
   const newUser = {
@@ -97,7 +110,7 @@ authRouter.post("/login", rateLimit({
       },
     });
   },
-}), requireCsrf, async (req: Request, res: Response) => {
+}), async (req: Request, res: Response) => {
   const { email, password } = loginSchema.parse(req.body ?? {});
 
   const user = db
@@ -148,7 +161,7 @@ authRouter.post("/logout", rateLimit({
   limit: config.authRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-}), requireAuth, requireCsrf, (_req: AuthRequest, res: Response) => {
+}), requireAuth, (_req: AuthRequest, res: Response) => {
   // Express 5 ignore expires/maxAge dans clearCookie et demande les memes attributs de scope
   res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
   res.clearCookie(CSRF_COOKIE_NAME, CSRF_COOKIE_OPTIONS);

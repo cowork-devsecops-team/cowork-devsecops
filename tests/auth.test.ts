@@ -35,12 +35,19 @@ function authPost(path: string) {
 // [TEST : endpoint RBAC isolé] Expose un endpoint protégé pour valider les réponses 401/403/200.
 const rbacApp = express();
 rbacApp.use(cookieParser());
+// [FIX : CSRF global sur rbacApp] Satisfait l'analyse de flux CodeQL en appliquant requireCsrf
+// sur toutes les méthodes mutantes du handler de test, comme sur le router auth de production.
+const SAFE_METHODS_TEST = new Set(["GET", "HEAD", "OPTIONS"]);
+rbacApp.use((req: Parameters<typeof requireCsrf>[0], res: Parameters<typeof requireCsrf>[1], next: Parameters<typeof requireCsrf>[2]) => {
+  if (SAFE_METHODS_TEST.has(req.method)) { next(); return; }
+  requireCsrf(req, res, next);
+});
 rbacApp.post("/admin", rateLimit({
   windowMs: config.authRateLimitWindowMs,
   limit: config.authRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-}), requireCsrf, requireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
+}), requireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
 rbacApp.use(errorHandler);
 
 // [TEST : route RBAC] Construit une requête mutante protégée avec cookie CSRF synchronisé.

@@ -6,3 +6,38 @@ dist
 .husky
 tests
 *.md
+
+# Secrets et configuration locale
+**/.env
+**/.env.*
+**/.envrc
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.csr
+**/.azure
+**/.azure-local
+**/.cowork-test-pg.env
+**/.cowork-test-pg.container
+
+# Terraform : etats et configurations locales
+**/.terraform
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+**/*.tfvars.json
+**/*.tfplan
+**/*.tfplan.*
+**/*.plan
+**/tfplan
+**/tfplan.*
+**/backend.hcl
+**/backend.local.hcl
+
+# Certificats et preuves
+infra/nginx/certs
+db/tls/certs
+preuves
+coverage
+**/*.log

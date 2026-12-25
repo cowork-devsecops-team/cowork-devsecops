@@ -27,6 +27,8 @@ export interface BookingsRepository {
   findByUserId(userId: string): Promise<Booking[]>;
   isReserved(spaceId: string, startsAt: Date, endsAt: Date): Promise<boolean>;
   cancel(id: string): Promise<Booking | undefined>;
+  /** Fait passer une réservation de pending → paid. Retourne undefined si inexistante ou déjà payée/annulée. */
+  markPaid(id: string): Promise<Booking | undefined>;
 }
 
 export class InMemoryBookingsRepository implements BookingsRepository {
@@ -85,5 +87,13 @@ export class InMemoryBookingsRepository implements BookingsRepository {
     return Array.from(this.bookings.values())
       .filter((booking) => booking.userId === userId)
       .map((booking) => ({ ...booking }));
+  }
+
+  async markPaid(id: string): Promise<Booking | undefined> {
+    const booking = this.bookings.get(id);
+    if (!booking || booking.status !== "pending") return undefined;
+    const paid: Booking = { ...booking, status: "paid" };
+    this.bookings.set(id, paid);
+    return { ...paid };
   }
 }

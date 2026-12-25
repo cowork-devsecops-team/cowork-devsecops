@@ -9,24 +9,32 @@ APP="/opt/cowork/app"
 HTTPS_DIR="$APP/infra/nginx/certs"
 PG_DIR="$APP/db/tls/certs"
 
-echo "=== PREPARATION REPERTOIRES ==="
+echo "===== PREPARATION REPERTOIRES ====="
 
 install -d -m 0700 "$APP"
-install -d -m 0700 "$HTTPS_DIR"
+install -d -m 0700 -o 101 -g 101 "$HTTPS_DIR"
 install -d -m 0700 "$PG_DIR"
 
-echo "=== INSTALLATION CERTIFICATS HTTPS ==="
+echo "===== CERTIFICATS HTTPS ====="
 
-install -m 0644 "$PKI/https/server.crt" "$HTTPS_DIR/server.crt"
-install -m 0600 "$PKI/https/server.key" "$HTTPS_DIR/server.key"
+install -m 0644 -o 101 -g 101 \
+    "$PKI/https/server.crt" "$HTTPS_DIR/server.crt"
 
-echo "=== INSTALLATION CERTIFICATS POSTGRESQL ==="
+install -m 0600 -o 101 -g 101 \
+    "$PKI/https/server.key" "$HTTPS_DIR/server.key"
 
-install -m 0644 "$PKI/postgresql/server.crt" "$PG_DIR/server.crt"
-install -m 0600 "$PKI/postgresql/server.key" "$PG_DIR/server.key"
-install -m 0644 "$PKI/postgresql/ca.crt" "$PG_DIR/ca.crt"
+echo "===== CERTIFICATS POSTGRESQL ====="
 
-echo "=== VERIFICATION CHAINES TLS ==="
+install -m 0644 -o 70 -g 70 \
+    "$PKI/postgresql/server.crt" "$PG_DIR/server.crt"
+
+install -m 0600 -o 70 -g 70 \
+    "$PKI/postgresql/server.key" "$PG_DIR/server.key"
+
+install -m 0644 \
+    "$PKI/postgresql/ca.crt" "$PG_DIR/ca.crt"
+
+echo "===== VERIFICATION TLS ====="
 
 openssl verify \
     -CAfile "$PKI/https/ca.crt" \
@@ -37,11 +45,14 @@ openssl verify \
     -verify_hostname db \
     "$PG_DIR/server.crt"
 
-echo "=== VERIFICATION PERMISSIONS ==="
+echo "===== VERIFICATION PERMISSIONS ====="
 
-stat -c '%a %U %n' "$HTTPS_DIR/"* "$PG_DIR/"*
+test "$(stat -c '%u:%g:%a' "$HTTPS_DIR/server.key")" = "101:101:600"
+test "$(stat -c '%u:%g:%a' "$PG_DIR/server.key")" = "70:70:600"
 
-echo "=== ABSENCE DES CLES PRIVEES CA ==="
+stat -c '%a %u:%g %n' "$HTTPS_DIR/"* "$PG_DIR/"*
+
+echo "===== ABSENCE DES CLES PRIVEES CA ====="
 
 if find "$APP" -name ca.key -print -quit | grep -q .; then
     echo "CA private key detected : FAIL"
@@ -50,4 +61,4 @@ fi
 
 echo "CA private keys excluded : PASS"
 
-echo "=== PREPARATION CERTIFICATS : SUCCESS ==="
+echo "NONROOT_CERTIFICATES_PREPARATION_SUCCESS"

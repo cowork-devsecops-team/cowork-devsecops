@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - name: Resume lint
         if: failure()
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Audit des dépendances de production
         run: npm audit --audit-level=moderate --omit=dev
       - name: Audit complet des dépendances (production + développement, non bloquant temporairement)
@@ -57,6 +57,28 @@ jobs:
             echo "- Correction : corriger les erreurs et relancer la pipeline."
           } >> "$GITHUB_STEP_SUMMARY"
 
+  tests-integration:
+    name: tests-integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Tests d'integration PostgreSQL (Spaces, Bookings et QR)
+        run: npm run test:integration
+      - name: Resume tests d'integration
+        if: failure()
+        run: |
+          {
+            echo "## Gate Tests d'integration : ECHEC"
+            echo "- Cause : les tests d'integration PostgreSQL (Spaces, Bookings ou QR) ont echoue."
+            echo "- Action : consulter les logs de npm run test:integration."
+            echo "- Correction : verifier le conteneur PostgreSQL ephemere et le schema db/init/01-schema.sql."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   secrets-scan:
     name: secrets-scan
     runs-on: ubuntu-latest
@@ -64,10 +86,14 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
       - name: Installer Gitleaks
+        env:
+          GITLEAKS_VERSION: 8.21.2
+          GITLEAKS_SHA256: 5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba
         run: |
-          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar -xz gitleaks
+          curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
 
       - name: Scanner les commits de la PR
         if: github.event_name == 'pull_request'
@@ -82,8 +108,11 @@ jobs:
         env:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
-          ./gitleaks detect --source . --redact --log-opts="$BEFORE_SHA..$GITHUB_SHA" --exit-code 1
-
+          if [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            ./gitleaks detect --source . --redact --log-opts="HEAD" --exit-code 1
+          else
+            ./gitleaks detect --source . --redact --log-opts="$BEFORE_SHA..$GITHUB_SHA" --exit-code 1
+          fi
       - name: Resume Gitleaks
         if: failure()
         run: |

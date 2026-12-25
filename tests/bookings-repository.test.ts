@@ -41,3 +41,64 @@ describe("réservations en mémoire", () => {
     }).success).toBe(false);
   });
 });
+
+
+describe("markPaid -- transition pending vers paid", () => {
+  const startsAt = new Date("2026-12-15T09:00:00Z");
+  const endsAt   = new Date("2026-12-15T10:00:00Z");
+
+  async function createPendingBooking() {
+    const [space] = await new InMemorySpacesRepository().list();
+    const repo = new InMemoryBookingsRepository();
+    const booking = await repo.create({ space, userId: "user-a", startsAt, endsAt });
+    if (!booking) throw new Error("create() a echoue");
+    return { repo, booking };
+  }
+
+  it("fait passer une reservation pending en paid", async () => {
+    const { repo, booking } = await createPendingBooking();
+    expect(booking.status).toBe("pending");
+    const paid = await repo.markPaid(booking.id);
+    expect(paid?.status).toBe("paid");
+    expect(paid?.id).toBe(booking.id);
+  });
+
+  it("la reservation est bien paid apres markPaid (findById)", async () => {
+    const { repo, booking } = await createPendingBooking();
+    await repo.markPaid(booking.id);
+    const fetched = await repo.findById(booking.id);
+    expect(fetched?.status).toBe("paid");
+  });
+
+  it("retourne undefined si l'id est inconnu", async () => {
+    const { repo } = await createPendingBooking();
+    expect(await repo.markPaid("ffffffff-ffff-4fff-8fff-ffffffffffff")).toBeUndefined();
+  });
+
+  it("retourne undefined si la reservation est deja paid", async () => {
+    const { repo, booking } = await createPendingBooking();
+    await repo.markPaid(booking.id);
+    expect(await repo.markPaid(booking.id)).toBeUndefined();
+  });
+
+  it("retourne undefined si la reservation est cancelled", async () => {
+    const { repo, booking } = await createPendingBooking();
+    await repo.cancel(booking.id);
+    expect(await repo.markPaid(booking.id)).toBeUndefined();
+  });
+
+  it("ne modifie pas les autres champs lors du passage a paid", async () => {
+    const { repo, booking } = await createPendingBooking();
+    const paid = await repo.markPaid(booking.id);
+    expect(paid).toMatchObject({
+      id:         booking.id,
+      spaceId:    booking.spaceId,
+      userId:     booking.userId,
+      startsAt:   booking.startsAt,
+      endsAt:     booking.endsAt,
+      priceCents: booking.priceCents,
+      currency:   booking.currency,
+      status:     "paid",
+    });
+  });
+});

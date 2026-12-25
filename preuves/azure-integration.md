@@ -1,0 +1,319 @@
+# Integration securisee Azure - Roles B et C
+
+Date : 25 decembre 2026
+
+## 1. Objectif
+
+Valider l'integration technique du backend CoWork avec
+l'infrastructure Azure staging et les controles de securite
+du Role C.
+
+Documents complementaires :
+
+- [Bootstrap Terraform Azure](azure-bootstrap.md)
+- [Infrastructure Azure staging](azure-staging.md)
+- [Pipeline Secure CD](azure-secure-cd.md)
+
+## 2. Tests applicatifs et PostgreSQL
+
+Les tests locaux ont ete executes avec Node.js 22
+dans un environnement Docker isole.
+
+| Controle | Resultat |
+|---|---|
+| Suites unitaires | 16/16 |
+| Tests unitaires | 223/223 |
+| Suites integration PostgreSQL | 2/2 |
+| Tests integration PostgreSQL | 12/12 |
+| Total suites | 18/18 |
+| Total tests | 235/235 |
+| Build TypeScript | PASS |
+| ESLint | 0 erreur, 14 avertissements |
+| npm audit production | 0 vulnerabilite |
+| npm audit global | 18 vulnerabilites moderees de developpement |
+
+Les tests PostgreSQL couvrent notamment :
+
+- Persistance des reservations.
+- Controle des prix.
+- Protection IDOR.
+- Prevention du double booking concurrent.
+- Rollback transactionnel.
+- Prevention du rejeu QR.
+- Interdiction UPDATE et DELETE sur qr_scans.
+
+Les tests PostgreSQL ont utilise une base reelle isolee
+avec le role applicatif cowork_app.
+
+Les 12 tests ont ete executes avec une preparation manuelle
+du conteneur PostgreSQL. Le cycle Jest officiel de CI reste
+a confirmer apres les derniers correctifs de nettoyage.
+
+Les captures des tests unitaires et PostgreSQL ne sont
+pas disponibles dans le dossier de preuves actuel.
+Les resultats proviennent des sorties terminal observees.
+
+## 3. Securisation des images Docker
+
+Trois images ont ete construites et analysees :
+
+- API Node.js.
+- PostgreSQL.
+- Nginx.
+
+Les images de base sont referencees par digest SHA-256.
+
+### Vulnerabilites initiales
+
+| Image | HIGH | CRITICAL |
+|---|---:|---:|
+| PostgreSQL | 32 | 1 |
+| Nginx | 9 | 0 |
+
+Ces valeurs correspondent aux occurrences signalees
+par Trivy lors des scans initiaux.
+
+Preuves :
+
+- [PostgreSQL avant correction](azure-postgresql-trivy-before.jpg)
+- [Nginx avant correction](azure-nginx-trivy-before.jpg)
+- [Echec du security gate](azure-dependencies-security-gate-fail.jpg)
+
+### Corrections
+
+- Mise a jour des composants BusyBox vulnerables.
+- Reconstruction de gosu 1.20 avec Go 1.27.5.
+- Verification du commit source de gosu.
+- Suppression des outils de compilation de l'image finale.
+- Execution des trois services sans privileges root.
+- Configuration Nginx compatible avec un utilisateur non-root.
+- Adaptation des permissions TLS PostgreSQL.
+
+### Resultats apres correction
+
+| Image | HIGH | CRITICAL | Gate |
+|---|---:|---:|---|
+| API | 0 | 0 | PASS |
+| PostgreSQL | 0 | 0 | PASS |
+| Nginx | 0 | 0 | PASS |
+
+Scans effectues avec Trivy 0.69.3,
+sans exclusion des vulnerabilites non corrigees.
+
+Preuves :
+
+- [Construction gosu](azure-postgresql-gosu-build-pass.jpg)
+- [PostgreSQL apres correction](azure-postgresql-trivy-after.jpg)
+- [Nginx apres correction](azure-nginx-trivy-after.jpg)
+- [Scans finaux des dependances](azure-dependencies-final-scan-pass.jpg)
+
+La capture individuelle du scan API est manquante.
+Le resultat a ete observe dans le terminal.
+
+## 4. Durcissement des conteneurs
+
+| Service | UID | Capabilities | NoNewPrivs | Read-only |
+|---|---:|---|---|---|
+| API | 1000 | ALL dropped | Active | Oui |
+| PostgreSQL | 70 | ALL dropped | Active | Non |
+| Nginx | 101 | ALL dropped | Active | Oui |
+
+Les trois services utilisent Seccomp et ne disposent
+d'aucune capability effective.
+
+PostgreSQL conserve les acces en ecriture necessaires
+a son fonctionnement.
+
+Preuves :
+
+- [Gate non-root avant correction](azure-dependencies-nonroot-before.jpg)
+- [Gate non-root apres correction](azure-dependencies-nonroot-after.jpg)
+- [Configuration Compose](azure-dependencies-nonroot-compose.jpg)
+- [Validation locale des services](azure-nonroot-compose-full-pass.jpg)
+- [Validation runtime Azure](azure-final-nonroot-runtime-pass.jpg)
+
+## 5. Publication dans Azure Container Registry
+
+Les trois images candidates ont ete publiees dans ACR.
+
+Les images deployees sont referencees par digest,
+et non uniquement par tag.
+
+La VM utilise son identite managee avec le role AcrPull.
+Les identifiants administrateur ACR sont desactives.
+
+Preuves :
+
+- [Publication des dependances](azure-dependencies-acr-push-pass.jpg)
+- [Verification des digests](azure-dependencies-acr-digests-pass.jpg)
+- [Images du deploiement final](azure-nonroot-deployment-images-pass.jpg)
+
+## 6. Deploiement reel sur Azure
+
+Le deploiement a ete realise sur la VM staging
+avec Azure Run Command, sans acces SSH entrant.
+
+Les secrets sont recuperes depuis Azure Key Vault
+par l'identite managee de la VM.
+
+Une sauvegarde PostgreSQL a ete realisee avant
+le passage aux images non-root.
+
+Resultats :
+
+- API : healthy.
+- PostgreSQL : healthy.
+- Nginx : running.
+- Volume PostgreSQL conserve.
+- Port HTTPS 443 publie.
+- Aucun port API ou PostgreSQL publie directement.
+
+Preuves :
+
+- [Preflight de mise a niveau](azure-staging-upgrade-preflight-pass.jpg)
+- [Sauvegarde PostgreSQL](azure-staging-backup-pass.jpg)
+- [Transfert des fichiers](azure-nonroot-deployment-transfer-pass.jpg)
+- [Deploiement final](azure-nonroot-deployment-success.jpg)
+- [Etat des conteneurs](azure-nonroot-containers-healthy.jpg)
+
+## 7. Validation HTTPS
+
+| Controle | Resultat |
+|---|---|
+| HTTPS TLS 1.2 | PASS |
+| HTTPS TLS 1.3 | PASS |
+| TLS 1.0 | Rejete par le serveur |
+| TLS 1.1 | Rejete par le serveur |
+| HSTS | Present |
+| Verification du certificat | PASS |
+| Acces HTTPS externe depuis IP autorisee | HTTP 200 |
+
+Le certificat HTTPS utilise une autorite privee dediee.
+Le test externe a utilise cette autorite de confiance,
+sans desactivation de la verification TLS.
+
+Preuves :
+
+- [HTTPS final](azure-final-https-pass.jpg)
+- [HTTPS externe](azure-final-external-https-pass.jpg)
+- [Integrite de la CA](azure-final-ca-integrity-pass.jpg)
+
+## 8. Validation PostgreSQL TLS
+
+Une connexion de test depuis le conteneur API a confirme :
+
+- TLS 1.3.
+- TLS_AES_256_GCM_SHA384.
+- Chiffrement 256 bits.
+- Utilisateur cowork_app.
+- Aucun privilege superuser, createdb ou createrole.
+- Connexion sans TLS rejetee.
+- Autorite non approuvee rejetee.
+
+La connexion de test utilise les parametres TLS
+et les certificats du conteneur API.
+
+Preuves :
+
+- [PostgreSQL TLS final](azure-final-postgresql-tls-pass.jpg)
+- [Rejet du trafic non chiffre](azure-postgresql-nonroot-plaintext-rejected.jpg)
+- [Permissions TLS et volume](azure-final-tls-permissions-volume-pass.jpg)
+
+## 9. Protection des metriques
+
+| Requete | Resultat |
+|---|---|
+| Sans token | HTTP 401 |
+| Token invalide | HTTP 401 |
+| Token valide | HTTP 200 |
+
+Aucune valeur de token ne doit apparaitre dans les preuves.
+
+Preuve : [Protection des metriques](azure-final-metrics-pass.jpg)
+
+## 10. Isolation reseau
+
+- Nginx connecte au reseau frontend.
+- API connectee aux reseaux frontend et backend.
+- PostgreSQL connecte uniquement au backend.
+- Reseau backend interne.
+- Aucun port SSH en ecoute.
+- Acces HTTPS limite par le NSG a l'IP autorisee.
+
+Preuve : [Isolation reseau](azure-final-network-security-pass.jpg)
+
+## 11. Limites et risques residuels
+
+- L'integration fonctionnelle complete de l'authentification
+  du Role A reste necessaire.
+- Les routes protegees restent fermees par defaut.
+- Les scans representent l'etat des bases de vulnerabilites
+  au moment de leur execution.
+- Les dependances de developpement moderement vulnerables
+  restent a surveiller.
+- Certains paquets systeme ne sont pas verrouilles par version.
+- La signature du code source gosu n'a pas ete verifiee.
+- Les certificats utilisent des autorites privees.
+- Les cles des CA restent sur la VM avec acces root uniquement.
+- Aucun renouvellement automatique des certificats.
+- Aucun mecanisme automatique de revocation des certificats.
+- Les secrets injectes dans les conteneurs restent accessibles
+  aux administrateurs Docker.
+- La sauvegarde PostgreSQL reste sur le meme disque.
+- Le catalogue de sauvegarde a ete valide, mais aucune
+  restauration complete n'a ete executee.
+- Aucun rollback automatique.
+- Le redemarrage force des conteneurs peut provoquer
+  une interruption temporaire.
+- Le dernier correctif de redemarrage force est valide
+  syntaxiquement, mais pas encore teste sur Azure.
+- Le CD OIDC complet reste a executer.
+
+## 12. Conclusion
+
+L'integration technique B+C et le deploiement manuel
+securise sur Azure ont ete valides.
+
+Les controles TLS, reseau, metriques, privileges Docker
+et PostgreSQL ont ete executes sur le staging reel.
+
+La validation fonctionnelle complete et l'automatisation
+OIDC de bout en bout restent des etapes distinctes.
+
+## 13. Validation finale Gitleaks
+
+Un scan Gitleaks 8.21.2 a ete execute sur les
+266 fichiers indexes dans Git.
+
+Le scan initial a detecte un faux positif dans
+infra/azure/deploy/test-metrics.sh.
+
+Regle : curl-auth-header.
+
+La valeur detectee etait un token volontairement
+invalide utilise pour tester le rejet HTTP 401.
+
+Correction :
+
+- Suppression du token de test code en dur.
+- Generation dynamique avec OpenSSL.
+- Conservation du controle HTTP 401.
+- Aucune exception Gitleaks ajoutee.
+- Validation syntaxique Bash reussie.
+
+| Controle | Avant | Apres |
+|---|---|---|
+| Detections Gitleaks | 1 | 0 |
+| Code retour | 1 | 0 |
+| Security gate | FAIL | PASS |
+
+Preuves :
+
+- [Detection initiale](azure-integration-gitleaks-fail.jpg)
+- [Scan final sans detection](azure-integration-gitleaks-pass.jpg)
+
+Le scan porte sur les fichiers indexes et ne garantit
+pas l'absence de secrets dans les captures d'ecran.
+
+La version modifiee du test des metriques reste
+a confirmer lors du prochain deploiement Azure.

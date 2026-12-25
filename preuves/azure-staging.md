@@ -259,3 +259,23 @@ sans conflit. Aucune ressource Azure modifiee.
 
 Ces validations concernent l'infrastructure et la CI.
 Le deploiement applicatif reel reste a finaliser.
+
+## Mise a jour - Integration et Secure CD
+
+Le deploiement manuel securise sur Azure a ete realise
+et les controles de securite ont ete valides.
+
+Les resultats complementaires sont disponibles dans :
+
+- [Integration securisee B+C](azure-integration.md)
+- [Pipeline Secure CD Azure](azure-secure-cd.md)
+
+La VM staging a ete desallouee le 25 decembre 2026
+afin de limiter les couts pendant l'attente de
+l'activation OIDC.
+
+Les ressources persistantes sont conservees.
+La VM devra etre redemarree avant le prochain deploiement.
+
+L'identite OIDC reste a creer apres confirmation
+des protections GitHub.

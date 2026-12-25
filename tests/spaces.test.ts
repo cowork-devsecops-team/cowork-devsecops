@@ -38,3 +38,28 @@ describe("espaces", () => {
     expect(res.body.error.code).toBe("not_found");
   });
 });
+
+// Clés exactes attendues par le contrat OpenAPI.
+const SPACE_KEYS = ["id", "name", "kind", "capacity", "hourlyRateCents", "currency"].sort();
+const SLOT_KEYS  = ["available", "endsAt", "startsAt"].sort(); // déjà triées
+
+describe("réponses minimales — schémas Space et Slot", () => {
+  it("GET /spaces : chaque espace contient exactement les 6 clés du schéma Space, sans champ interne", async () => {
+    const res = await request(app).get("/spaces").expect(200);
+    expect(res.body.length).toBeGreaterThan(0);
+    for (const item of res.body as Record<string, unknown>[]) {
+      expect(Object.keys(item).sort()).toEqual(SPACE_KEYS);
+    }
+  });
+
+  it("GET /spaces/:id/availability : chaque créneau contient exactement startsAt, endsAt et available", async () => {
+    const res = await request(app)
+      .get(`/spaces/${spaceId}/availability`)
+      .query({ date: "2026-12-15" })
+      .expect(200);
+    expect(res.body.length).toBeGreaterThan(0);
+    for (const item of res.body as Record<string, unknown>[]) {
+      expect(Object.keys(item).sort()).toEqual(SLOT_KEYS);
+    }
+  });
+});

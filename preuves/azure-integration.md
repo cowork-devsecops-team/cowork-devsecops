@@ -362,7 +362,9 @@ Preuve : [Echec CI](azure-integration-ci-tests-fail.jpg)
 
 - Apres relance, la PR #70 affiche 17/17 controles verts,
   dont CI / tests-integration, sur le commit dca0903.
-- La cause racine du HTTP 500 initial n'a pas ete identifiee.
+- La cause du HTTP 500 initial n'est pas demontree pour le run #199
+  (SQLSTATE non capture). Une cause probable, un deadlock 40P01, a ete
+  reproduite le 26/12 : voir "Correctif du role B et verification".
   L'echec est intermittent et n'a pas ete reproduit sur base
   propre. Ce n'est pas un bug corrige : une relance reussie
   ne prouve pas l'absence de la cause.

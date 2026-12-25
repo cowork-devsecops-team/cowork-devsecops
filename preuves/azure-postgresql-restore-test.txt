@@ -1,11 +1,13 @@
-# Test local de sauvegarde (instantane unique) et de restauration PostgreSQL
-# Date: 2026-12-26 | Base: commit c65529a + backup-staging.sh modifie | Docker Desktop 29.8.2
-# Base 'live' factice : postgres@sha256:e7642ac3 (image de base de cowork-postgres), schema + roles + fixture, reseau none
-# Un ecrivain insere des lignes en continu pendant la sauvegarde ; aucune ressource Azure ; mots de passe non affiches
+# Test local de sauvegarde (instantane unique) et de restauration PostgreSQL - image durcie
+# Date: 2026-12-26 | Commit: 6920426 | Docker Desktop 29.8.2
+# Image: cowork-postgres construite depuis infra/azure/images/postgresql/Dockerfile (ID a86038bbd968), USER 70:70
+# Base 'live' : cap_drop ALL, no-new-privileges, reseau none ; schema + roles + fixture du depot
+# Le conteneur de restauration utilise la meme image ; un ecrivain insere en continu pendant la sauvegarde
+# Aucune ressource Azure ; mots de passe aleatoires non affiches
 
 LIVE_COUNTS_BEFORE=3 1 1 0
 ################ 1. BACKUP WHILE A WRITER INSERTS CONTINUOUSLY
-LIVE_USERS_BEFORE_BACKUP=177 LIVE_USERS_AFTER_BACKUP=227
+LIVE_USERS_BEFORE_BACKUP=138 LIVE_USERS_AFTER_BACKUP=189
 CONCURRENT_WRITES_DURING_BACKUP=YES
 Snapshot shared by row counts and dump: PASS
 availabilities 1
@@ -14,7 +16,7 @@ payments 0
 qr_scans 0
 refresh_tokens 0
 spaces 1
-users 188
+users 148
 Archive catalogue: PASS
 Configuration archive: PASS
 STAGING_BACKUP_SUCCESS
@@ -42,7 +44,7 @@ cowork_app DELETE on qr_scans refused: PASS
 cowork_app not superuser: PASS
 RESTORE_VERIFICATION_SUCCESS
 ################ 3. LIVE DATABASE UNCHANGED
-LIVE_COUNTS_AFTER=233 1 1 0
+LIVE_COUNTS_AFTER=195 1 1 0
 LIVE_UNCHANGED_PASS
 DISPOSABLE_CONTAINERS_LEFT=0
 ################ 4. NEGATIVE TEST: TAMPERED DUMP

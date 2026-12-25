@@ -160,19 +160,39 @@ Test local de la restauration (`azure-postgresql-restore-test.txt`) :
 sauvegarde, restauration dans un conteneur jetable (`--network none`,
 tmpfs, cap_drop ALL, aucun volume), comptages identiques, contraintes et
 droits `cowork_app` verifies apres restauration, base source inchangee,
-archive alteree et comptage faux rejetes. Limite : image de base
-`postgres@sha256:e7642ac3` et non l'image `cowork-postgres` construite
-(meme PostgreSQL ; gosu non utilise par la restauration). La verification
-sur Azure reste a executer avant le premier CD (etape 6).
+archive alteree et comptage faux rejetes. Derniere execution avec l'image
+durcie `cowork-postgres` construite depuis le depot (USER 70:70, cap_drop ALL,
+no-new-privileges) et des ecritures concurrentes pendant la sauvegarde.
+Limite : image construite localement, pas le digest deploye dans l'ACR.
+La verification sur Azure reste a executer avant le premier CD (etape 6).
 
-## 5. Points ouverts hors chemin critique
+## 5. Points ouverts
 
+### 5.1 A traiter pour clore les exigences (dependent du premier CD ou de l'equipe)
+
+- Sauvegarde + `verify-restore.sh` sur Azure avant le CD (etape 6).
+- Droits AcrPush suffisants pour `az acr login` / `az acr repository show`
+  a confirmer au premier CD ; ajustement limite a l'ACR si refus 403.
 - HTTP/80 : port ferme, pas de redirection. Validation enseignant a obtenir.
-- Actions des autres workflows encore referencees par tag (`@v4`).
-- `infra/azure/Dockerfile` (outil local Terraform/az) : FROM par tag, non deploye.
-- Droits AcrPush suffisants pour `az acr login` / `az acr repository show` a
-  confirmer au premier CD.
-- Restauration PostgreSQL validee en local ; a executer sur Azure avant le CD.
-- Sauvegarde et verification de restauration non automatisees dans le CD.
-- Sauvegardes sur le disque de la VM (pas de copie hors VM).
-- Cause racine du HTTP 500 du run CI #199 non identifiee.
+- Valeur effective de `DATABASE_SSL` dans le conteneur API : verifiee par
+  `test-postgresql-tls.sh` au premier CD.
+
+### 5.2 Optimisations facultatives (documentees, non bloquantes)
+
+| Amelioration | Risque residuel | Priorite |
+|---|---|---|
+| Rendre obligatoires sur main les 9 jobs non requis | Fusion possible sans ces jobs ; compense par security-gates au CD | Haute (admin) |
+| Epingler par SHA les actions des autres workflows (`@v4`, `trivy-action@v0.36.0`) | Tag d'action modifiable en amont | Moyenne |
+| Sauvegarde + verification de restauration automatisees dans le CD | Depend d'une etape manuelle | Moyenne |
+| Copie des sauvegardes hors VM (Blob chiffre) | Perte du disque = perte des sauvegardes | Moyenne |
+| Signature/provenance des images (cosign, attestation) | Integrite par digest, sans preuve d'origine | Moyenne |
+| `parent_id` -> `user_assigned_identity_id` (AzureRM v5) | Aucun aujourd'hui ; casse en v5 | Basse |
+| `infra/azure/Dockerfile` (outil local) FROM par digest | Outil local, non deploye | Basse |
+| 2 avertissements shellcheck dans `dast.yml` (role D) | Qualite de script | Basse |
+| Rotation des secrets et renouvellement des certificats | Pas de rotation automatique | Basse (staging) |
+| Chiffrement at host de la VM | Disque gere deja chiffre par Azure | Basse |
+
+### 5.3 Historique
+
+- HTTP 500 du run CI #199 : cause probable (deadlock 40P01) reproduite et
+  corrigee par e5c0926 ; non demontree pour ce run precis (SQLSTATE non capture).

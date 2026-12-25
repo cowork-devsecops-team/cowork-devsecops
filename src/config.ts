@@ -11,6 +11,9 @@ const schema = z.object({
   // [REMÉDIATION - ÉTAPE 5] Valeurs sûres et optionnelles pour limiter les connexions.
   LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+  // [SÉCURITÉ : limiteurs auth] Plafond plus souple pour les autres routes d'authentification.
+  AUTH_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
   // [SÉCURITÉ : proxy de confiance] N'autorise que false ou un proxy loopback explicite.
   TRUST_PROXY: z.enum(["false", "loopback"]).default("false"),
   // [SÉCURITÉ : Secret fort] Exige une clé QR d'au moins 32 caractères (jamais codée en dur)
@@ -38,6 +41,8 @@ export const config = {
   // [REMÉDIATION - ÉTAPE 5] La valeur par défaut ne fait confiance à aucun en-tête proxy.
   loginRateLimitWindowMs: env.LOGIN_RATE_LIMIT_WINDOW_MS,
   loginRateLimitMax: env.LOGIN_RATE_LIMIT_MAX,
+  authRateLimitWindowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
+  authRateLimitMax: env.AUTH_RATE_LIMIT_MAX,
   trustProxy: env.TRUST_PROXY === "loopback" ? "loopback" : false,
   qrSigningKey: env.QR_SIGNING_KEY,
   jwtSecret: env.JWT_SECRET,

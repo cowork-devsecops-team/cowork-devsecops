@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import crypto from "crypto";
+import rateLimit from "express-rate-limit";
 import { config } from "../config";
 import { db, UserRow } from "../db";
 import { AppError } from "../middleware/errors";
@@ -19,7 +20,7 @@ import {
 } from "../middleware/requireCsrf";
 import { loginSchema, registerSchema } from "../schemas/auth";
 import { logAuthAudit } from "../auditLogger";
-import { loginRateLimiter } from "../middleware/loginRateLimit";
+import { loginRateLimitStore } from "../middleware/loginRateLimit";
 
 export const authRouter = Router();
 
@@ -44,7 +45,13 @@ authRouter.get("/csrf", (_req: Request, res: Response) => {
   res.status(200).json({ csrfToken });
 });
 
-authRouter.post("/register", async (req: Request, res: Response) => {
+// [SÉCURITÉ : limiteur d'inscription] Le limiteur express-rate-limit est attaché directement au handler.
+authRouter.post("/register", rateLimit({
+  windowMs: config.authRateLimitWindowMs,
+  limit: config.authRateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+}), async (req: Request, res: Response) => {
   const { email, password, name } = registerSchema.parse(req.body ?? {});
 
   const newUser = {
@@ -74,8 +81,23 @@ authRouter.post("/register", async (req: Request, res: Response) => {
   res.status(201).json(toPublicUser(newUser));
 });
 
-// [REMÉDIATION - ÉTAPE 5] Le limiteur ne s'applique qu'au point d'entrée de connexion.
-authRouter.post("/login", loginRateLimiter, async (req: Request, res: Response) => {
+// [REMÉDIATION - ÉTAPE 5] Limiteur explicite reconnu par CodeQL, avec audit JSON conservé.
+authRouter.post("/login", rateLimit({
+  windowMs: config.loginRateLimitWindowMs,
+  limit: config.loginRateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: loginRateLimitStore,
+  handler: (req, res) => {
+    logAuthAudit("AUTH_RATE_LIMITED", req, null, 429, "rate_limit_exceeded");
+    res.status(429).json({
+      error: {
+        code: "rate_limited",
+        message: "Trop de tentatives de connexion. Réessayez plus tard.",
+      },
+    });
+  },
+}), async (req: Request, res: Response) => {
   const { email, password } = loginSchema.parse(req.body ?? {});
 
   const user = db
@@ -120,14 +142,26 @@ authRouter.post("/login", loginRateLimiter, async (req: Request, res: Response) 
   });
 });
 
-authRouter.post("/logout", requireAuth, requireCsrf, (_req: AuthRequest, res: Response) => {
+// [SÉCURITÉ : limiteur de déconnexion] Protège l'autorisation directement dans la chaîne de route.
+authRouter.post("/logout", rateLimit({
+  windowMs: config.authRateLimitWindowMs,
+  limit: config.authRateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+}), requireAuth, requireCsrf, (_req: AuthRequest, res: Response) => {
   // Express 5 ignore expires/maxAge dans clearCookie et demande les memes attributs de scope
   res.clearCookie(SESSION_COOKIE_NAME, SESSION_COOKIE_OPTIONS);
   res.clearCookie(CSRF_COOKIE_NAME, CSRF_COOKIE_OPTIONS);
   res.status(200).json({ message: "Déconnecté" });
 });
 
-authRouter.get("/me", requireAuth, (req: AuthRequest, res: Response) => {
+// [SÉCURITÉ : limiteur de profil] Protège la lecture DB et l'autorisation directement sur la route.
+authRouter.get("/me", rateLimit({
+  windowMs: config.authRateLimitWindowMs,
+  limit: config.authRateLimitMax,
+  standardHeaders: true,
+  legacyHeaders: false,
+}), requireAuth, (req: AuthRequest, res: Response) => {
   const user = db
     .prepare("SELECT id, email, name, role FROM users WHERE id = ?")
     .get(req.userId) as Omit<UserRow, "passwordHash"> | undefined;

@@ -37,6 +37,11 @@ export function errorHandler(
     return;
   }
 
+  // [FIX : transmettre l'exception originale au logger HTTP sans modifier la réponse publique]
+  if (err instanceof Error) {
+    (res as Response & { err?: Error }).err = err;
+  }
+
   // [CONTRAT API] Renvoie les erreurs métier attendues (401, 403, 404, 409...)
   if (err instanceof AppError) {
     res.status(err.status).json({

@@ -1,12 +1,30 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import type { Logger } from "pino";
+import helmet from "helmet";
 import { config } from "./config";
 import { authRouter } from "./routes/auth";
+import { healthRouter } from "./routes/health";
+import { createMetricsRouter, metricsMiddleware } from "./metrics";
+import { logger } from "./logger";
+import { requestLogger } from "./middleware/requestLogger";
 import { notFound, errorHandler } from "./middleware/errors";
 
-export function createApp() {
+// [FIX : injection du logger HTTP pour les tests et l’observabilité]
+export interface AppOptions {
+  logger?: Logger;
+}
+
+export function createApp(options: AppOptions = {}) {
   const app = express();
+  const requestLog = options.logger ?? logger;
+
+  // [SÉCURITÉ : en-têtes HTTP de protection]
+  app.disable("x-powered-by");
+  app.use(helmet());
+  app.use(requestLogger(requestLog));
+  app.use(metricsMiddleware);
 
   app.use(
     cors({
@@ -20,9 +38,9 @@ export function createApp() {
   app.use(express.json());
   app.use(cookieParser());
 
-  app.get("/health", (_req, res) => {
-    res.status(200).json({ status: "ok" });
-  });
+  // [FIX : conserver le contrat de santé et exposer les métriques existantes]
+  app.use("/health", healthRouter);
+  app.use("/metrics", createMetricsRouter(process.env.METRICS_TOKEN));
 
   app.use("/auth", authRouter);
 

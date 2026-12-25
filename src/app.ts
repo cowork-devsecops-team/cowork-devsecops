@@ -1,8 +1,8 @@
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
-import type { Logger } from "pino";
 import helmet from "helmet";
+import type { Logger } from "pino";
 import { config } from "./config";
 import { authRouter } from "./routes/auth";
 import { healthRouter } from "./routes/health";
@@ -11,11 +11,12 @@ import { logger } from "./logger";
 import { requestLogger } from "./middleware/requestLogger";
 import { notFound, errorHandler } from "./middleware/errors";
 
-// [FIX : injection du logger HTTP pour les tests et l’observabilité]
+// [FIX : compatibilité des tests et injection du logger HTTP]
 export interface AppOptions {
   logger?: Logger;
 }
 
+// [FIX : restaurer les middlewares de sécurité, d'observabilité et leur injection]
 export function createApp(options: AppOptions = {}) {
   const app = express();
   const requestLog = options.logger ?? logger;

@@ -20,6 +20,9 @@ export function createApp(options: AppOptions = {}) {
   const app = express();
   const requestLog = options.logger ?? logger;
 
+  // [SÉCURITÉ : IP source] La confiance proxy reste désactivée par défaut.
+  app.set("trust proxy", config.trustProxy);
+
   // [SÉCURITÉ : en-têtes HTTP de protection]
   app.disable("x-powered-by");
   app.use(helmet());

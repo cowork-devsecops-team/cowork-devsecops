@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { config } from "../config";
 import { AppError } from "./errors";
+import { db } from "../db";
 
 export type AuthRole = "user" | "manager";
 
@@ -50,8 +51,17 @@ export function requireAuth(req: AuthRequest, _res: Response, next: NextFunction
       return;
     }
 
+    // [REMÉDIATION - ÉTAPE 4] Le compte et son rôle en SQLite priment sur les claims du JWT.
+    const user = db.prepare("SELECT role FROM users WHERE id = ?").get(sub) as
+      | { role: unknown }
+      | undefined;
+    if (!user || !isAuthRole(user.role)) {
+      next(new AppError(401, "invalid_token", "Session invalide ou expirée"));
+      return;
+    }
+
     req.userId = sub;
-    req.userRole = role;
+    req.userRole = user.role;
     next();
   } catch {
     next(new AppError(401, "invalid_token", "Session invalide ou expirée"));

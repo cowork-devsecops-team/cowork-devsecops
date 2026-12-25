@@ -8,6 +8,11 @@ const schema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   // [SÉCURITÉ : CORS - ÉTAPE 3] Origine exacte du front React autorisée à envoyer les cookies (credentials: true)
   CORS_ORIGINS: z.string().default("http://localhost:5173"),
+  // [REMÉDIATION - ÉTAPE 5] Valeurs sûres et optionnelles pour limiter les connexions.
+  LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900000),
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+  // [SÉCURITÉ : proxy de confiance] N'autorise que false ou un proxy loopback explicite.
+  TRUST_PROXY: z.enum(["false", "loopback"]).default("false"),
   // [SÉCURITÉ : Secret fort] Exige une clé QR d'au moins 32 caractères (jamais codée en dur)
   QR_SIGNING_KEY: z.string().min(32, {
     error: "QR_SIGNING_KEY doit faire au moins 32 caracteres",
@@ -30,6 +35,10 @@ export const config = {
   corsOrigins: env.CORS_ORIGINS.split(",")
     .map((o) => o.trim())
     .filter((o) => o && o !== "*"),
+  // [REMÉDIATION - ÉTAPE 5] La valeur par défaut ne fait confiance à aucun en-tête proxy.
+  loginRateLimitWindowMs: env.LOGIN_RATE_LIMIT_WINDOW_MS,
+  loginRateLimitMax: env.LOGIN_RATE_LIMIT_MAX,
+  trustProxy: env.TRUST_PROXY === "loopback" ? "loopback" : false,
   qrSigningKey: env.QR_SIGNING_KEY,
   jwtSecret: env.JWT_SECRET,
 };

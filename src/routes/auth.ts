@@ -18,6 +18,8 @@ import {
   requireCsrf,
 } from "../middleware/requireCsrf";
 import { loginSchema, registerSchema } from "../schemas/auth";
+import { logAuthAudit } from "../auditLogger";
+import { loginRateLimiter } from "../middleware/loginRateLimit";
 
 export const authRouter = Router();
 
@@ -72,7 +74,8 @@ authRouter.post("/register", async (req: Request, res: Response) => {
   res.status(201).json(toPublicUser(newUser));
 });
 
-authRouter.post("/login", async (req: Request, res: Response) => {
+// [REMÉDIATION - ÉTAPE 5] Le limiteur ne s'applique qu'au point d'entrée de connexion.
+authRouter.post("/login", loginRateLimiter, async (req: Request, res: Response) => {
   const { email, password } = loginSchema.parse(req.body ?? {});
 
   const user = db
@@ -85,8 +88,13 @@ authRouter.post("/login", async (req: Request, res: Response) => {
   const isPasswordValid = await bcrypt.compare(password, hashToCompare);
 
   if (!user || !isPasswordValid) {
+    // [OBSERVABILITÉ : échec de connexion] L'audit interne conserve l'identité connue sans modifier la réponse publique.
+    logAuthAudit("AUTH_FAILED", req, user?.id ?? null, 401, "invalid_credentials");
     throw new AppError(401, "invalid_credentials", "Identifiants invalides");
   }
+
+  // [OBSERVABILITÉ : connexion réussie] Seuls les champs d'audit autorisés sont transmis au logger.
+  logAuthAudit("AUTH_SUCCESS", req, user.id, 200, "credentials_valid");
 
   const token = jwt.sign(
     { sub: user.id, role: user.role },

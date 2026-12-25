@@ -1,7 +1,22 @@
 import request from "supertest";
+import jwt from "jsonwebtoken";
+import cookieParser from "cookie-parser";
+import express from "express";
 import { createApp } from "../src/app";
+import { db } from "../src/db";
+import { config } from "../src/config";
+import { requireAuth, SESSION_COOKIE_NAME } from "../src/middleware/requireAuth";
+import { requireRole } from "../src/middleware/requireRole";
+import { errorHandler } from "../src/middleware/errors";
+import { resetLoginRateLimitForTests } from "../src/middleware/loginRateLimit";
 
 const app = createApp();
+
+// [TEST : endpoint RBAC isolé] Expose un endpoint protégé pour valider les réponses 401/403/200.
+const rbacApp = express();
+rbacApp.use(cookieParser());
+rbacApp.get("/admin", requireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
+rbacApp.use(errorHandler);
 
 function getSetCookies(res: request.Response): string[] {
   const raw = res.headers["set-cookie"];
@@ -14,6 +29,11 @@ function getCookiePair(cookies: string[], name: string): string | undefined {
 }
 
 describe("Auth API - Étapes 1, 2 & 3", () => {
+  // [TEST : isolation rate-limit] Chaque test repart d'une fenêtre de connexion vide.
+  beforeEach(async () => {
+    await resetLoginRateLimitForTests();
+  });
+
   it("Étape 1 : retourne le même message générique pour email inconnu et mauvais mot de passe", async () => {
     const resUnknown = await request(app)
       .post("/auth/login")
@@ -98,6 +118,72 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("validation_error");
+  });
+
+  // [TEST : inscription anti-élévation] Zod refuse tout champ de privilège et la base reste intacte.
+  it.each([{ role: "admin" }, { isAdmin: true }, { permissions: ["*"] }])(
+    "Étape 4 : rejette les champs de privilège $role",
+    async (privilegeFields) => {
+      const email = `step4-${Math.random()}@cowork.ma`;
+      const res = await request(app).post("/auth/register").send({
+        email,
+        password: "Password123!",
+        ...privilegeFields,
+      });
+      expect(res.status).toBe(400);
+      expect(db.prepare("SELECT id FROM users WHERE email = ?").get(email)).toBeUndefined();
+    }
+  );
+
+  // [TEST : rôle forcé en base] Une inscription valide crée toujours un compte user.
+  it("Étape 4 : attribue le rôle user à toute inscription valide", async () => {
+    const email = `step4-user-${Math.random()}@cowork.ma`;
+    const res = await request(app).post("/auth/register").send({ email, password: "Password123!" });
+    const row = db.prepare("SELECT role FROM users WHERE email = ?").get(email) as { role: string };
+    expect(res.status).toBe(201);
+    expect(row.role).toBe("user");
+  });
+
+  // [TEST : identité serveur] Les en-têtes et paramètres client ne modifient jamais le rôle SQLite.
+  it("Étape 4 : ignore les rôles falsifiés côté client sur /auth/me", async () => {
+    const login = await request(app).post("/auth/login").send({ email: "test@cowork.ma", password: "Password123!" });
+    const session = getCookiePair(getSetCookies(login), SESSION_COOKIE_NAME) as string;
+    const res = await request(app).get("/auth/me?role=admin").set("Cookie", session)
+      .set("X-Role", "admin").set("X-User-Role", "admin").send({ role: "admin" });
+    expect(res.status).toBe(200);
+    expect(res.body.role).toBe("user");
+  });
+
+  // [TEST : robustesse de session] Une signature invalide, une mauvaise clé ou une expiration donne 401.
+  it.each([
+    ["malformed", "not-a-jwt"],
+    ["mauvaise clé", jwt.sign({ sub: "x", role: "manager" }, "wrong-secret", { algorithm: "HS256" })],
+    ["expiré", jwt.sign({ sub: "x", role: "user", exp: 1 }, config.jwtSecret, { algorithm: "HS256" })],
+  ])("Étape 4 : refuse un cookie %s", async (_label, token) => {
+    const res = await request(app).get("/auth/me").set("Cookie", `${SESSION_COOKIE_NAME}=${token}`);
+    expect(res.status).toBe(401);
+  });
+
+  // [TEST : claim non fiable] Un rôle privilégié dans le JWT est remplacé par le rôle SQLite.
+  it("Étape 4 : refuse l'accès manager si le rôle SQLite est user", async () => {
+    const user = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
+    const token = jwt.sign({ sub: user.id, role: "manager" }, config.jwtSecret, { algorithm: "HS256", expiresIn: "1h" });
+    const res = await request(rbacApp).get("/admin").set("Cookie", `${SESSION_COOKIE_NAME}=${token}`);
+    expect(res.status).toBe(403);
+    expect(res.body.error.code).toBe("forbidden");
+  });
+
+  // [TEST : RBAC serveur] Seul un rôle manager en base franchit la route protégée.
+  it("Étape 4 : autorise manager promu directement en base et refuse l'absence de session", async () => {
+    expect((await request(rbacApp).get("/admin")).status).toBe(401);
+    const user = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
+    db.prepare("UPDATE users SET role = 'manager' WHERE id = ?").run(user.id);
+    try {
+      const token = jwt.sign({ sub: user.id, role: "manager" }, config.jwtSecret, { algorithm: "HS256", expiresIn: "1h" });
+      expect((await request(rbacApp).get("/admin").set("Cookie", `${SESSION_COOKIE_NAME}=${token}`)).status).toBe(200);
+    } finally {
+      db.prepare("UPDATE users SET role = 'user' WHERE id = ?").run(user.id);
+    }
   });
 
   it("Étape 3 : login place le JWT en cookie HttpOnly, Secure, SameSite=Strict (absent du JSON)", async () => {

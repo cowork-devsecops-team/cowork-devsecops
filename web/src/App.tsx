@@ -9,9 +9,13 @@ export default function App() {
 
   useEffect(() => {
     const restoreSession = async () => {
+      // [FIX : borner la vérification de session pour éviter un écran bloqué]
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 5000);
       try {
         const meRes = await fetch('http://localhost:3000/auth/me', {
           credentials: 'include',
+          signal: controller.signal,
         });
         if (!meRes.ok) {
           setUser(null);
@@ -22,6 +26,7 @@ export default function App() {
 
         const csrfRes = await fetch('http://localhost:3000/auth/csrf', {
           credentials: 'include',
+          signal: controller.signal,
         });
         if (csrfRes.ok) {
           const csrfData = (await csrfRes.json()) as { csrfToken: string };
@@ -30,6 +35,8 @@ export default function App() {
       } catch {
         setUser(null);
       } finally {
+        // [FIX : libérer le délai et toujours terminer l'état de chargement]
+        window.clearTimeout(timeoutId);
         setCheckingSession(false);
       }
     };

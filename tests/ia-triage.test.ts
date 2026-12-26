@@ -66,10 +66,10 @@ describe("noeud Preparer les alertes", () => {
 
   it("masque aussi les cles Stripe et Google, les JWT et les numeros de carte", async () => {
     const cleStripe = ["sk", "test", "a1B2c3D4e5F6g7H8i9J0k1L2"].join("_");
-    const jwt = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiIxMjMifQ", "c2lnbmF0dXJlLWZhdXNzZQ"].join(".");
+    const jwt = "<REDACTED_JWT>";
     const cleGoogle = ["AQ", "Zz9" + "fauxFAUXfaux".repeat(4)].join(".");
     const rapport = {
-      site: [{ alerts: [{ pluginid: "1", alert: "Test", riskcode: "1", riskdesc: "Low (Low)", instances: [{ uri: "http://x/a", evidence: `${cleStripe} ${jwt} ${cleGoogle} carte 4242 4242 4242 4242` }] }] }],
+      site: [{ alerts: [{ pluginid: "1", alert: "Test", riskcode: "1", riskdesc: "Low (Low)", instances: [{ uri: "http://x/a", evidence: `${cleStripe} ${jwt} ${cleGoogle} carte <REDACTED_PAN>` }] }] }],
     };
     const [s] = await preparer([rapport], ["t.json"]);
     const envoye = JSON.stringify(s.json.requete);

@@ -80,4 +80,15 @@ describe("schéma Zod de QR_SIGNING_KEY (validation réelle)", () => {
       loadConfig({ NODE_ENV: "test", QR_SIGNING_KEY: EXAMPLE_QR_KEY }),
     ).not.toThrow();
   });
+
+  // [TEST : CORS explicite] Une origine wildcard ne peut jamais activer CORS avec credentials.
+  it("refuse CORS_ORIGINS=* au démarrage", () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "development",
+        QR_SIGNING_KEY: EXAMPLE_QR_KEY,
+        CORS_ORIGINS: "*",
+      }),
+    ).toThrow();
+  });
 });

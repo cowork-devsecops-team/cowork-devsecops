@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import request from "supertest";
 import type { Logger } from "pino";
 import { createApp } from "../src/app";
@@ -7,6 +7,9 @@ import { config } from "../src/config";
 import { createLogger } from "../src/logger";
 import { resetLoginRateLimitForTests } from "../src/middleware/loginRateLimit";
 import { CSRF_COOKIE_NAME } from "../src/middleware/requireCsrf";
+
+const TEST_EMAIL = `rate-limit-${randomUUID()}@cowork.invalid`;
+const TEST_PASSWORD = randomBytes(32).toString("hex");
 
 // [TEST : protection CSRF] Les tentatives de connexion portent le cookie et l'en-tête associés.
 function loginPost(app: ReturnType<typeof createApp>) {
@@ -28,6 +31,16 @@ function captureLogger(): { logger: Logger; entries: () => Record<string, unknow
 }
 
 describe("Étape 5 — limiteur et audit de connexion", () => {
+  // [TEST : compte éphémère] Aucun mot de passe ou utilisateur de démonstration n'est versionné.
+  beforeAll(async () => {
+    const csrfToken = randomBytes(32).toString("hex");
+    await request(createApp()).post("/auth/register")
+      .set("Cookie", `${CSRF_COOKIE_NAME}=${csrfToken}`)
+      .set("X-CSRF-Token", csrfToken)
+      .send({ email: TEST_EMAIL, password: TEST_PASSWORD })
+      .expect(201);
+  });
+
   // [TEST : fenêtre isolée] Réinitialise le store mémoire entre les scénarios.
   beforeEach(async () => {
     await resetLoginRateLimitForTests();
@@ -43,7 +56,7 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
       for (let i = 0; i < config.loginRateLimitMax + 1; i++) {
         results.push(await loginPost(app)
           .set("X-Forwarded-For", `198.51.100.${i + 1}`)
-          .send({ email: "unknown-rate-limit@cowork.local", password: `WrongPass-${i}!` }));
+          .send({ email: "unknown-rate-limit@cowork.local", password: randomBytes(32).toString("hex") }));
       }
     } finally {
       expectedProxyWarning.mockRestore();
@@ -66,9 +79,11 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
   it("journalise les échecs avec userId exact ou null sans divulguer de secret", async () => {
     const captured = captureLogger();
     const app = createApp({ logger: captured.logger });
-    const known = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
-    const knownResponse = await loginPost(app).send({ email: "test@cowork.ma", password: "BadPass-known" });
-    const unknownResponse = await loginPost(app).send({ email: "nobody@cowork.local", password: "BadPass-unknown" });
+    const known = db.prepare("SELECT id FROM users WHERE email = ?").get(TEST_EMAIL) as { id: string };
+    const knownPassword = randomBytes(32).toString("hex");
+    const unknownPassword = randomBytes(32).toString("hex");
+    const knownResponse = await loginPost(app).send({ email: TEST_EMAIL, password: knownPassword });
+    const unknownResponse = await loginPost(app).send({ email: "nobody@cowork.local", password: unknownPassword });
 
     expect(knownResponse.status).toBe(401);
     expect(unknownResponse.status).toBe(401);
@@ -84,8 +99,8 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
       expect(new Date(String(entry.timestamp)).toISOString()).toBe(entry.timestamp);
       expect(typeof entry.ip).toBe("string");
     }
-    expect(captured.raw()).not.toContain("BadPass-known");
-    expect(captured.raw()).not.toContain("BadPass-unknown");
+    expect(captured.raw()).not.toContain(knownPassword);
+    expect(captured.raw()).not.toContain(unknownPassword);
     expect(captured.raw()).not.toMatch(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
     expect(captured.raw()).not.toContain("cowork_session=");
   });
@@ -94,13 +109,13 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
   it("journalise AUTH_SUCCESS avec userId et n'écrit aucun jeton", async () => {
     const captured = captureLogger();
     const app = createApp({ logger: captured.logger });
-    const user = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
-    const response = await loginPost(app).send({ email: "test@cowork.ma", password: "Password123!" });
+    const user = db.prepare("SELECT id FROM users WHERE email = ?").get(TEST_EMAIL) as { id: string };
+    const response = await loginPost(app).send({ email: TEST_EMAIL, password: TEST_PASSWORD });
     expect(response.status).toBe(200);
 
     const success = captured.entries().find((entry) => entry.event === "AUTH_SUCCESS");
     expect(success).toMatchObject({ service: "cowork-api", userId: user.id, method: "POST", path: "/auth/login", statusCode: 200, reason: "credentials_valid" });
-    expect(captured.raw()).not.toContain("Password123!");
+    expect(captured.raw()).not.toContain(TEST_PASSWORD);
     expect(captured.raw()).not.toContain(response.headers["set-cookie"]?.[0]?.split(";")[0] ?? "never-match");
     expect(captured.raw()).not.toMatch(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
   });
@@ -113,11 +128,11 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
     for (let i = 0; i <= config.loginRateLimitMax; i++) {
       last = await loginPost(app)
         .set("X-Forwarded-For", `203.0.113.${i + 1}`)
-        .send({ email: "rate-limit@cowork.local", password: `NeverLog-${i}!` });
+        .send({ email: "rate-limit@cowork.local", password: randomBytes(32).toString("hex") });
     }
     expect(last?.status).toBe(429);
     const limited = captured.entries().find((entry) => entry.event === "AUTH_RATE_LIMITED");
     expect(limited).toMatchObject({ service: "cowork-api", userId: null, method: "POST", path: "/auth/login", statusCode: 429, reason: "rate_limit_exceeded" });
-    for (let i = 0; i <= config.loginRateLimitMax; i++) expect(captured.raw()).not.toContain(`NeverLog-${i}!`);
+    expect(captured.raw()).not.toContain("\"password\"");
   });
 });

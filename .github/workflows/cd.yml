@@ -1,0 +1,371 @@
+name: Secure CD
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cowork-secure-cd
+  cancel-in-progress: false
+
+jobs:
+  security-gates:
+    name: Security Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+      actions: read
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_SHA: ${{ github.sha }}
+      TARGET_REF: ${{ github.ref }}
+
+    steps:
+      - name: Verify deployment branch
+        run: |
+          if [[ "$TARGET_REF" != "refs/heads/main" ]]; then
+            echo "::error::Deployment allowed only from main"
+            exit 1
+          fi
+
+      - name: Verify mandatory workflows and jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          declare -A required_jobs=(
+            ["ci.yml"]="lint tests secrets-scan openapi-valide"
+            ["sast.yml"]="sast-semgrep sast-codeql"
+            ["dast.yml"]="dast-zap"
+            ["secrets.yml"]="gitleaks"
+            ["security-scans.yml"]="npm-audit osv-scanner trivy sbom image-scan"
+            ["terraform.yml"]="validate gate-securite"
+          )
+
+          failed=0
+
+          {
+            echo "## Security Gates"
+            echo "Commit: $TARGET_SHA"
+            echo "| Workflow | Job | Result |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for workflow in "${!required_jobs[@]}"; do
+
+            run="$(gh api --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+              -f head_sha="$TARGET_SHA" \
+              -f branch=main \
+              -f event=push \
+              -f per_page=100 \
+              --jq '.workflow_runs | sort_by(.created_at) | last // {}')"
+
+            run_id="$(jq -r '.id // empty' <<< "$run")"
+            attempt="$(jq -r '.run_attempt // empty' <<< "$run")"
+            conclusion="$(jq -r '.conclusion // "missing-or-pending"' <<< "$run")"
+            status="$(jq -r '.status // "missing"' <<< "$run")"
+            sha="$(jq -r '.head_sha // empty' <<< "$run")"
+
+            echo "$workflow : $conclusion"
+
+            echo "| $workflow | Global | $conclusion |" \
+              >> "$GITHUB_STEP_SUMMARY"
+
+            if [[ -z "$run_id" || -z "$attempt" || "$sha" != "$TARGET_SHA" || "$status" != "completed" || "$conclusion" != "success" ]]; then
+              failed=1
+              continue
+            fi
+
+            jobs="$(gh api --paginate --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/attempts/$attempt/jobs" \
+              -f per_page=100 \
+              --jq '.jobs[]' | jq -s '.')"
+
+            for job in ${required_jobs[$workflow]}; do
+
+              result="$(jq -r --arg name "$job" \
+                '[.[] | select(.name == $name)] |
+                 if length == 1 then
+                   if .[0].status == "completed" then
+                     .[0].conclusion // "missing-or-pending"
+                   else
+                     "pending"
+                   end
+                 else
+                   "missing-or-ambiguous"
+                 end' <<< "$jobs")"
+
+              echo "$workflow / $job : $result"
+
+              echo "| $workflow | $job | $result |" \
+                >> "$GITHUB_STEP_SUMMARY"
+
+              if [[ "$result" != "success" ]]; then
+                failed=1
+              fi
+
+            done
+
+          done
+
+          if [[ "$failed" -ne 0 ]]; then
+            echo "::error::Mandatory security gates failed"
+            echo "### DEPLOYMENT BLOCKED" >> "$GITHUB_STEP_SUMMARY"
+            echo "Inspect failed or missing checks, correct findings and rerun CD." \
+              >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          echo "### SECURITY GATES PASSED" >> "$GITHUB_STEP_SUMMARY"
+
+
+  build-and-scan:
+    name: Build and Scan Image
+    runs-on: ubuntu-latest
+    needs: security-gates
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Build production image
+        run: |
+          docker build -t "cowork-api:${GITHUB_SHA}" .
+
+      - name: Strict Trivy image security gate
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cowork-api:${{ github.sha }}
+          format: table
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+
+      - name: Generate Trivy JSON report
+        if: always()
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: cowork-api:${{ github.sha }}
+          format: json
+          output: cd-trivy-image.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '0'
+
+      - name: Upload security report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cd-trivy-report-${{ github.sha }}
+          path: cd-trivy-image.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Export validated image
+        run: |
+          docker save "cowork-api:${GITHUB_SHA}" | gzip > cowork-api.tar.gz
+          sha256sum cowork-api.tar.gz > cowork-api.tar.gz.sha256
+
+      - name: Upload validated image
+        uses: actions/upload-artifact@v4
+        with:
+          name: validated-image-${{ github.sha }}
+          path: |
+            cowork-api.tar.gz
+            cowork-api.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Explain failed security gate
+        if: failure()
+        run: |
+          {
+            echo "## IMAGE GATE FAILED"
+            echo "Deployment blocked."
+            echo "Inspect build logs and Trivy report."
+            echo "Correct vulnerabilities or build errors before retrying."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Image validation summary
+        if: success()
+        run: |
+          {
+            echo "## IMAGE GATE PASSED"
+            echo "Commit: $GITHUB_SHA"
+            echo "Strict HIGH/CRITICAL scan passed."
+            echo "Validated image exported with SHA-256 checksum."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+  deploy-test:
+    name: Secure Staging Deployment Test
+    runs-on: ubuntu-latest
+    needs: build-and-scan
+    timeout-minutes: 15
+
+    env:
+      COMPOSE_PROJECT_NAME: cowork-cd-test
+      API_IMAGE: cowork-api:${{ github.sha }}
+      STAGING_CORS_ORIGINS: https://staging.example.test
+
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download validated image
+        uses: actions/download-artifact@v4
+        with:
+          name: validated-image-${{ github.sha }}
+          path: validated-image
+
+      - name: Verify image integrity and load
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd validated-image
+          sha256sum -c cowork-api.tar.gz.sha256
+          gzip -dc cowork-api.tar.gz | docker load
+          docker image inspect "$API_IMAGE" --format '{{.Id}}'
+
+      - name: Generate temporary test secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for key in POSTGRES_PASSWORD APP_DB_PASSWORD QR_SIGNING_KEY METRICS_TOKEN; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Restrict test API to localhost
+        run: |
+          cat > "$RUNNER_TEMP/cowork-cd-local.yml" <<'EOF'
+          services:
+            api:
+              ports: !override
+                - "127.0.0.1:3000:3000"
+          EOF
+
+      - name: Validate staging configuration
+        run: |
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.staging.yml \
+            -f "$RUNNER_TEMP/cowork-cd-local.yml" \
+            config --quiet
+
+      - name: Deploy validated image
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.staging.yml \
+            -f "$RUNNER_TEMP/cowork-cd-local.yml" \
+            pull db
+
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.staging.yml \
+            -f "$RUNNER_TEMP/cowork-cd-local.yml" \
+            up -d --no-build --pull never --wait --wait-timeout 120
+
+          docker compose \
+            -f docker-compose.yml \
+            -f docker-compose.staging.yml \
+            -f "$RUNNER_TEMP/cowork-cd-local.yml" \
+            ps
+
+      - name: Health check
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          response="$(curl --fail --silent --show-error \
+            --retry 5 --retry-delay 3 --max-time 10 \
+            http://127.0.0.1:3000/health)"
+
+          echo "$response" | jq -e '.status == "ok"'
+
+          echo "Health check: PASS" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Verify metrics authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          url="http://127.0.0.1:3000/metrics"
+
+          no_token="$(curl -sS -o /dev/null -w '%{http_code}' "$url")"
+
+          bad_token="$(openssl rand -hex 32)"
+
+          invalid_token="$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $bad_token" "$url")"
+
+          valid_token="$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $METRICS_TOKEN" "$url")"
+
+          echo "Without token: $no_token"
+          echo "Invalid token: $invalid_token"
+          echo "Valid token: $valid_token"
+
+          [[ "$no_token" == "401" ]]
+          [[ "$invalid_token" == "401" ]]
+          [[ "$valid_token" == "200" ]]
+
+          {
+            echo "## Metrics authentication"
+            echo "- Without token: $no_token"
+            echo "- Invalid token: $invalid_token"
+            echo "- Valid token: $valid_token"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deployment success summary
+        if: success()
+        run: |
+          {
+            echo "## DEPLOYMENT SUCCESS"
+            echo "Commit: $GITHUB_SHA"
+            echo "Image integrity: PASS"
+            echo "Docker Compose deployment: PASS"
+            echo "Health check: PASS"
+            echo "Metrics authentication: PASS"
+            echo "Environment: temporary GitHub Actions runner"
+            echo "No AWS resources were deployed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deployment failure summary
+        if: failure()
+        run: |
+          {
+            echo "## DEPLOYMENT TEST FAILED"
+            echo "Inspect the failed step before retrying."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Cleanup temporary environment
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/cowork-cd-local.yml" ]]; then
+            docker compose \
+              -f docker-compose.yml \
+              -f docker-compose.staging.yml \
+              -f "$RUNNER_TEMP/cowork-cd-local.yml" \
+              down -v --remove-orphans
+          fi

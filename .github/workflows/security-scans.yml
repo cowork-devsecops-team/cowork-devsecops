@@ -126,6 +126,16 @@ jobs:
           name: sbom-cyclonedx
           path: sbom.cdx.json
 
+      - name: Resume SBOM
+        if: failure()
+        run: |
+          {
+            echo "## Gate SBOM : ECHEC"
+            echo "- Cause possible : generation ou publication du SBOM en echec."
+            echo "- Action : consulter les logs Trivy et upload-artifact."
+            echo "- Correction : verifier les dependances, la configuration et le fichier CycloneDX."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   image-scan:
     name: image-scan
     runs-on: ubuntu-latest
@@ -165,3 +175,13 @@ jobs:
           name: trivy-image-report
           path: trivy-image-report.json
           if-no-files-found: warn
+
+      - name: Resume image Docker
+        if: failure()
+        run: |
+          {
+            echo "## Gate image Docker : ECHEC"
+            echo "- Cause possible : build Docker, scan Trivy ou publication du rapport en echec."
+            echo "- Action : consulter les logs et le rapport trivy-image-report si disponible."
+            echo "- Correction : corriger le build ou les vulnerabilites bloquantes, puis relancer."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -21,7 +21,9 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci --ignore-scripts
+      # npm ci complet (scripts autorises) : better-sqlite3 a besoin de son script
+      # d'installation (prebuild-install) pour le binding natif utilise par src/db.ts.
+      - run: npm ci
       - run: npm run build
 
       - name: Demarrer l'API

@@ -40,6 +40,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # [FIX : dépendance native] Reconstruit better-sqlite3 pour le Node réel du runner.
+      - run: npm rebuild better-sqlite3
       - name: Audit des dépendances de production
         run: npm audit --audit-level=moderate --omit=dev
       - name: Audit complet des dépendances (production + développement, non bloquant temporairement)

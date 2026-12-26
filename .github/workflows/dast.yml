@@ -22,6 +22,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
+      # [FIX : dépendance native] Reconstruit better-sqlite3 avant le démarrage de l'API.
+      - run: npm rebuild better-sqlite3
       - run: npm run build
 
       - name: Demarrer l'API

@@ -164,7 +164,7 @@ jobs:
 
       - name: Upload security report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: cd-trivy-report-${{ github.sha }}
           path: cd-trivy-image.json
@@ -177,7 +177,7 @@ jobs:
           sha256sum cowork-api.tar.gz > cowork-api.tar.gz.sha256
 
       - name: Upload validated image
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: validated-image-${{ github.sha }}
           path: |

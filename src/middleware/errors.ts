@@ -40,7 +40,7 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   }
   // Erreurs du CLIENT levees par express.json() : corps trop gros (413), etc.
   // Sans ce bloc, elles repondaient 500 (trouve par le scan ZAP, regle 90022).
-  const status = (err as { status?: unknown }).status;
+  const status = (err as { status?: unknown } | null | undefined)?.status;
   if (typeof status === "number" && status >= 400 && status < 500) {
     const code = status === 413 ? "payload_too_large" : "invalid_request";
     const message = status === 413 ? "Requete trop volumineuse" : "Requete invalide";

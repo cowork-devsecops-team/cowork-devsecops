@@ -1,10 +1,13 @@
 import type { Request, RequestHandler, Response } from "express";
 import { Router } from "express";
 import { z } from "zod";
+import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
 import { AppError } from "../middleware/errors";
+import { config } from "../config";
+import { signQr } from "../services/qr";
 import { InMemoryBookingsRepository, type BookingsRepository } from "../repositories/bookings";
 import { InMemorySpacesRepository, type SpacesRepository } from "../repositories/spaces";
-import { bookingParams, createBookingBody } from "../schemas/bookings";
+import { bookingParams, createBookingBody, emptyBookingsQuery } from "../schemas/bookings";
 
 /**
  * Point d'intégration du rôle A.
@@ -33,19 +36,35 @@ export function createBookingsRouter(options: {
   bookings?: BookingsRepository;
   spaces?: SpacesRepository;
   requireAuth?: RequireAuth;
+  rateLimit?: RateLimitRequestHandler;
 } = {}) {
   const bookings = options.bookings ?? new InMemoryBookingsRepository();
   const spaces = options.spaces ?? new InMemorySpacesRepository();
   const requireAuth = options.requireAuth ?? authenticationRequired;
+
+  // Créé ici pour que chaque instance du router ait son propre MemoryStore.
+  const postRateLimit = options.rateLimit ?? rateLimit({
+    windowMs: 60_000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        error: { code: "too_many_requests", message: "Trop de requêtes" },
+      });
+    },
+  });
+
   const router = Router();
 
   router.get("/", requireAuth, async (req, res) => {
     const userId = currentUserId(req);
+    emptyBookingsQuery.parse(req.query);
     const userBookings = await bookings.findByUserId(userId);
     res.json(userBookings);
   });
 
-  router.post("/", requireAuth, async (req, res) => {
+  router.post("/", postRateLimit, requireAuth, async (req, res) => {
     const userId = currentUserId(req);
     const body = createBookingBody.parse(req.body);
     const space = await spaces.findById(body.spaceId);
@@ -59,7 +78,7 @@ export function createBookingsRouter(options: {
       endsAt: new Date(body.endsAt),
     });
     if (!booking) {
-      throw new AppError(409, "conflict", "Créneau déjà réservé");
+      throw new AppError(409, "conflict", "Créneau indisponible");
     }
     res.status(201).json(booking);
   });
@@ -72,6 +91,28 @@ export function createBookingsRouter(options: {
       throw new AppError(404, "not_found", "Ressource introuvable");
     }
     res.json(booking);
+  });
+
+  router.get("/:bookingId/qr", requireAuth, async (req, res) => {
+    const userId = currentUserId(req);
+    const { bookingId } = bookingParams.parse(req.params);
+    const booking = await bookings.findById(bookingId);
+    // 404 identique pour inexistant et pour reservation d'un autre utilisateur.
+    if (!booking || booking.userId !== userId) {
+      throw new AppError(404, "not_found", "Ressource introuvable");
+    }
+    if (booking.status !== "paid") {
+      throw new AppError(402, "payment_required", "Paiement non confirme");
+    }
+    const token = signQr(
+      {
+        bid: booking.id,
+        nbf: Math.floor(Date.parse(booking.startsAt) / 1000),
+        exp: Math.floor(Date.parse(booking.endsAt) / 1000),
+      },
+      config.qrSigningKey,
+    );
+    res.json({ token, validFrom: booking.startsAt, validUntil: booking.endsAt });
   });
 
   return router;

@@ -165,7 +165,7 @@ The updated workflow still requires a successful GitHub Actions run.
 - Azure VM Run Command grants privileged administration.
 - GitHub Actions are not yet fully pinned by commit SHA.
 - Live application TLS and network segmentation tests are pending.
-- GitHub OIDC and real Azure CD deployment are pending.
+- GitHub OIDC identity created on 26/12/2026; real OIDC login and Azure CD deployment are pending.
 - Application integration with Role B is pending.
 
 ## 10. Cost management
@@ -259,3 +259,31 @@ sans conflit. Aucune ressource Azure modifiee.
 
 Ces validations concernent l'infrastructure et la CI.
 Le deploiement applicatif reel reste a finaliser.
+
+## Mise a jour - Integration et Secure CD
+
+Le deploiement manuel securise sur Azure a ete realise
+et les controles de securite ont ete valides.
+
+Les resultats complementaires sont disponibles dans :
+
+- [Integration securisee B+C](azure-integration.md)
+- [Pipeline Secure CD Azure](azure-secure-cd.md)
+
+La VM staging a ete desallouee le 25 decembre 2026
+afin de limiter les couts pendant l'attente de
+l'activation OIDC.
+
+Les ressources persistantes sont conservees.
+La VM devra etre redemarree avant le prochain deploiement.
+
+L'identite OIDC reste a creer apres confirmation
+des protections GitHub.
+
+Mise a jour du 26 decembre 2026 : protections GitHub confirmees,
+identite OIDC creee (`terraform apply`, 5 ajouts, 0 modification,
+0 destruction). Le state compte desormais 18 ressources gerees
+(13 + 5) et aucune derive n'est detectee. La VM est restee
+desallouee pendant l'operation.
+Details : [Secure CD - section 9](azure-secure-cd.md) et
+[preuve expurgee](azure-oidc-apply-verification.txt).

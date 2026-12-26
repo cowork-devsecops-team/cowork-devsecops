@@ -1,0 +1,96 @@
+# Plan Terraform OIDC regenere (terraform show oidc.tfplan)
+# Date: 2026-12-26 | Commit: 9daf48ce8906ed51892fb4fc2356ee0ad9d61358 | Terraform 1.10.5 | AzureRM 4.81.0
+# Plan: terraform plan -input=false -lock-timeout=60s -detailed-exitcode -out=oidc.tfplan -> code retour 2
+# Refresh: 13 ressources gerees + 1 data source, aucun changement
+# Identifiants GUID masques ; aucun secret
+
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+
+Terraform will perform the following actions:
+
+  # azurerm_federated_identity_credential.github_staging will be created
+  + resource "azurerm_federated_identity_credential" "github_staging" {
+      + audience                  = [
+          + "api://AzureADTokenExchange",
+        ]
+      + id                        = (known after apply)
+      + issuer                    = "https://token.actions.githubusercontent.com"
+      + name                      = "github-staging"
+      + parent_id                 = (known after apply)
+      + resource_group_name       = (known after apply)
+      + subject                   = "repo:cowork-devsecops-team/cowork-devsecops:environment:staging"
+      + user_assigned_identity_id = (known after apply)
+    }
+
+  # azurerm_role_assignment.github_acr_push will be created
+  + resource "azurerm_role_assignment" "github_acr_push" {
+      + condition_version                = (known after apply)
+      + id                               = (known after apply)
+      + name                             = (known after apply)
+      + principal_id                     = (known after apply)
+      + principal_type                   = "ServicePrincipal"
+      + role_definition_id               = (known after apply)
+      + role_definition_name             = "AcrPush"
+      + scope                            = "/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging/providers/Microsoft.ContainerRegistry/registries/acrcoworke44eea00df2c"
+      + skip_service_principal_aad_check = (known after apply)
+    }
+
+  # azurerm_role_assignment.github_vm_deploy will be created
+  + resource "azurerm_role_assignment" "github_vm_deploy" {
+      + condition_version                = (known after apply)
+      + id                               = (known after apply)
+      + name                             = (known after apply)
+      + principal_id                     = (known after apply)
+      + principal_type                   = "ServicePrincipal"
+      + role_definition_id               = (known after apply)
+      + role_definition_name             = (known after apply)
+      + scope                            = "/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging/providers/Microsoft.Compute/virtualMachines/vm-cowork-staging"
+      + skip_service_principal_aad_check = (known after apply)
+    }
+
+  # azurerm_role_definition.github_vm_deploy will be created
+  + resource "azurerm_role_definition" "github_vm_deploy" {
+      + assignable_scopes           = [
+          + "/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging",
+        ]
+      + description                 = "Allows GitHub CD to invoke Run Command on the staging VM."
+      + id                          = (known after apply)
+      + name                        = "CoWork Staging VM Deployment"
+      + role_definition_id          = (known after apply)
+      + role_definition_resource_id = (known after apply)
+      + scope                       = "/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging"
+
+      + permissions {
+          + actions     = [
+              + "Microsoft.Compute/virtualMachines/read",
+              + "Microsoft.Compute/virtualMachines/runCommand/action",
+            ]
+          + not_actions = []
+        }
+    }
+
+  # azurerm_user_assigned_identity.github_staging will be created
+  + resource "azurerm_user_assigned_identity" "github_staging" {
+      + client_id           = (known after apply)
+      + id                  = (known after apply)
+      + location            = "spaincentral"
+      + name                = "id-cowork-github-staging"
+      + principal_id        = (known after apply)
+      + resource_group_name = "rg-cowork-staging"
+      + tags                = {
+          + "Environment" = "staging"
+          + "ManagedBy"   = "Terraform"
+          + "Project"     = "CoWork"
+        }
+      + tenant_id           = (known after apply)
+    }
+
+Plan: 5 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + github_oidc_client_id       = (known after apply)
+  + github_oidc_subscription_id = "<redacted-guid>"
+  + github_oidc_tenant_id       = "<redacted-guid>"

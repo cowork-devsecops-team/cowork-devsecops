@@ -1,0 +1,764 @@
+name: Secure CD
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cowork-secure-cd
+  cancel-in-progress: false
+
+jobs:
+  security-gates:
+    name: Security Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+      actions: read
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TARGET_SHA: ${{ github.sha }}
+      TARGET_REF: ${{ github.ref }}
+
+    steps:
+      - name: Verify deployment branch
+        run: |
+          if [[ "$TARGET_REF" != "refs/heads/main" ]]; then
+            echo "::error::Deployment allowed only from main"
+            exit 1
+          fi
+
+      - name: Verify mandatory workflows and jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          declare -A required_jobs=(
+            ["ci.yml"]="lint tests tests-integration secrets-scan openapi-valide"
+            ["sast.yml"]="sast-semgrep sast-codeql"
+            ["dast.yml"]="dast-zap"
+            ["secrets.yml"]="gitleaks"
+            ["security-scans.yml"]="npm-audit osv-scanner trivy sbom image-scan"
+            ["terraform.yml"]="validate gate-securite"
+          )
+
+          failed=0
+
+          {
+            echo "## Security Gates"
+            echo "Commit: $TARGET_SHA"
+            echo "| Workflow | Job | Result |"
+            echo "|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          for workflow in "${!required_jobs[@]}"; do
+
+            run="$(gh api --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs" \
+              -f head_sha="$TARGET_SHA" \
+              -f branch=main \
+              -f event=push \
+              -f per_page=100 \
+              --jq '.workflow_runs | sort_by(.created_at) | last // {}')"
+
+            run_id="$(jq -r '.id // empty' <<< "$run")"
+            attempt="$(jq -r '.run_attempt // empty' <<< "$run")"
+            conclusion="$(jq -r '.conclusion // "missing-or-pending"' <<< "$run")"
+            status="$(jq -r '.status // "missing"' <<< "$run")"
+            sha="$(jq -r '.head_sha // empty' <<< "$run")"
+
+            echo "$workflow : $conclusion"
+
+            echo "| $workflow | Global | $conclusion |" \
+              >> "$GITHUB_STEP_SUMMARY"
+
+            if [[ -z "$run_id" || -z "$attempt" || "$sha" != "$TARGET_SHA" || "$status" != "completed" || "$conclusion" != "success" ]]; then
+              failed=1
+              continue
+            fi
+
+            jobs="$(gh api --paginate --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/attempts/$attempt/jobs" \
+              -f per_page=100 \
+              --jq '.jobs[]' | jq -s '.')"
+
+            for job in ${required_jobs[$workflow]}; do
+
+              result="$(jq -r --arg name "$job" \
+                '[.[] | select(.name == $name)] |
+                 if length == 1 then
+                   if .[0].status == "completed" then
+                     .[0].conclusion // "missing-or-pending"
+                   else
+                     "pending"
+                   end
+                 else
+                   "missing-or-ambiguous"
+                 end' <<< "$jobs")"
+
+              echo "$workflow / $job : $result"
+
+              echo "| $workflow | $job | $result |" \
+                >> "$GITHUB_STEP_SUMMARY"
+
+              if [[ "$result" != "success" ]]; then
+                failed=1
+              fi
+
+            done
+
+          done
+
+          if [[ "$failed" -ne 0 ]]; then
+            echo "::error::Mandatory security gates failed"
+            echo "### DEPLOYMENT BLOCKED" >> "$GITHUB_STEP_SUMMARY"
+            echo "Inspect failed or missing checks, correct findings and rerun CD." \
+              >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          echo "### SECURITY GATES PASSED" >> "$GITHUB_STEP_SUMMARY"
+
+
+  build-and-scan:
+    name: Build and Scan Images
+    runs-on: ubuntu-latest
+    needs: security-gates
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Build three production images
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker build --platform linux/amd64 \
+            -t "cowork-api:${GITHUB_SHA}" .
+
+          docker build --platform linux/amd64 \
+            -t "cowork-postgres:${GITHUB_SHA}" \
+            infra/azure/images/postgresql
+
+          docker build --platform linux/amd64 \
+            -t "cowork-nginx:${GITHUB_SHA}" \
+            infra/azure/images/nginx
+
+      - name: Verify non-root image users
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          test "$(docker image inspect "cowork-api:${GITHUB_SHA}" \
+            --format '{{.Config.User}}')" = "node"
+
+          test "$(docker image inspect "cowork-postgres:${GITHUB_SHA}" \
+            --format '{{.Config.User}}')" = "70:70"
+
+          test "$(docker image inspect "cowork-nginx:${GITHUB_SHA}" \
+            --format '{{.Config.User}}')" = "101:101"
+
+          echo "ALL_NONROOT_IMAGES_PASS"
+
+      - name: Strict Trivy API scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: cowork-api:${{ github.sha }}
+          format: json
+          output: cd-trivy-api.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+
+      - name: Strict Trivy PostgreSQL scan
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: cowork-postgres:${{ github.sha }}
+          format: json
+          output: cd-trivy-postgres.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+
+      - name: Strict Trivy Nginx scan
+        if: ${{ !cancelled() }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: cowork-nginx:${{ github.sha }}
+          format: json
+          output: cd-trivy-nginx.json
+          severity: HIGH,CRITICAL
+          ignore-unfixed: false
+          exit-code: '1'
+
+      - name: Upload security reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cd-trivy-reports-${{ github.sha }}
+          path: cd-trivy-*.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Export validated images
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p validated-images
+
+          for service in api postgres nginx; do
+            image="cowork-${service}:${GITHUB_SHA}"
+
+            docker image inspect "$image" \
+              --format '{{.Id}}' \
+              > "validated-images/${service}.image-id"
+
+            docker save "$image" | gzip \
+              > "validated-images/${service}.tar.gz"
+          done
+
+          cd validated-images
+
+          sha256sum ./*.tar.gz ./*.image-id > SHA256SUMS
+
+          sha256sum -c SHA256SUMS
+
+          echo "VALIDATED_IMAGES_EXPORT_PASS"
+
+      - name: Upload validated images
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: validated-images-${{ github.sha }}
+          path: validated-images/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+      - name: Image validation summary
+        if: success()
+        run: |
+          {
+            echo "## IMAGE SECURITY GATES PASSED"
+            echo "Commit: $GITHUB_SHA"
+            echo "- API: PASS"
+            echo "- PostgreSQL: PASS"
+            echo "- Nginx: PASS"
+            echo "- Non-root users: PASS"
+            echo "- Strict HIGH/CRITICAL scans: PASS"
+            echo "- SHA-256 image archives: PASS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Explain failed security gate
+        if: failure()
+        run: |
+          {
+            echo "## IMAGE SECURITY GATE FAILED"
+            echo "Deployment blocked."
+            echo "Inspect build logs and Trivy reports."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+  deploy-test:
+    name: Secure Staging Deployment Test
+    runs-on: ubuntu-latest
+    needs: build-and-scan
+    timeout-minutes: 20
+
+    env:
+      COMPOSE_PROJECT_NAME: cowork-cd-test
+      API_IMAGE: cowork-api:${{ github.sha }}
+      DB_IMAGE: cowork-postgres:${{ github.sha }}
+      NGINX_IMAGE: cowork-nginx:${{ github.sha }}
+      STAGING_CORS_ORIGINS: https://localhost:8443
+      POSTGRES_DB: cowork
+
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download validated images
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: validated-images-${{ github.sha }}
+          path: validated-images
+
+      - name: Verify and load validated images
+        run: |
+          bash infra/azure/deploy/load-validated-images.sh \
+            validated-images "$GITHUB_SHA"
+
+      - name: Generate temporary test secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+
+          for key in POSTGRES_PASSWORD APP_DB_PASSWORD QR_SIGNING_KEY METRICS_TOKEN; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
+
+      - name: Generate temporary TLS certificates
+        run: |
+          bash infra/azure/deploy/generate-ci-pki.sh \
+            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/cowork-ci-pki"
+
+      - name: Prepare isolated Compose configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cat > "$RUNNER_TEMP/cowork-ci-local.yml" <<'EOF'
+          services:
+            nginx:
+              ports: !override
+                - "127.0.0.1:8443:8443"
+          EOF
+
+          echo "COMPOSE_FILE=docker-compose.yml:docker-compose.tls.yml:docker-compose.postgresql-tls.yml:docker-compose.azure.yml:$RUNNER_TEMP/cowork-ci-local.yml" >> "$GITHUB_ENV"
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Deploy validated images
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose up -d \
+            --no-build \
+            --pull never \
+            --wait \
+            --wait-timeout 180
+
+          docker compose ps
+
+          for service in api db nginx; do
+            test -n "$(docker compose ps -q "$service")"
+          done
+
+          echo "CI_DEPLOYMENT_PASS"
+
+      - name: Verify HTTPS and TLS versions
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ca="$RUNNER_TEMP/cowork-ci-pki/https/ca.crt"
+          url="https://localhost:8443/health"
+
+          for version in 1.2 1.3; do
+            response="$(curl --fail --silent --show-error \
+              --cacert "$ca" \
+              "--tlsv${version}" \
+              --tls-max "$version" \
+              --retry 5 --retry-delay 2 \
+              --max-time 15 "$url")"
+
+            jq -e '.status == "ok"' <<< "$response"
+
+            echo "TLS $version : PASS"
+          done
+
+          curl --fail --silent --show-error \
+            --cacert "$ca" \
+            -D "$RUNNER_TEMP/cowork-headers.txt" \
+            -o /dev/null "$url"
+
+          grep -i '^Strict-Transport-Security: max-age=31536000' \
+            "$RUNNER_TEMP/cowork-headers.txt"
+
+          echo "HTTPS_AND_HSTS_PASS"
+
+      - name: Verify metrics authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+
+          ca="$RUNNER_TEMP/cowork-ci-pki/https/ca.crt"
+          url="https://localhost:8443/metrics"
+
+          no_token="$(curl -sS --cacert "$ca" \
+            -o /dev/null -w '%{http_code}' "$url")"
+
+          invalid_token="$(curl -sS --cacert "$ca" \
+            -H "Authorization: Bearer $(openssl rand -hex 32)" \
+            -o /dev/null -w '%{http_code}' "$url")"
+
+          valid_token="$(printf 'header = "Authorization: Bearer %s"\n' \
+            "$METRICS_TOKEN" |
+            curl --config - -sS --cacert "$ca" \
+            -o /dev/null -w '%{http_code}' "$url")"
+
+          echo "Without token: $no_token"
+          echo "Invalid token: $invalid_token"
+          echo "Valid token: $valid_token"
+
+          test "$no_token" = "401"
+          test "$invalid_token" = "401"
+          test "$valid_token" = "200"
+
+          echo "METRICS_SECURITY_PASS"
+
+      - name: Verify PostgreSQL TLS security
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker compose exec -T api node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const { Client } = require('pg');
+
+          async function main() {
+            assert.equal(process.env.DATABASE_SSL, 'true');
+
+            const connectionString = process.env.DATABASE_URL;
+            const ca = fs.readFileSync(
+              process.env.DATABASE_SSL_CA_FILE,
+              'utf8'
+            );
+
+            const client = new Client({
+              connectionString,
+              connectionTimeoutMillis: 5000,
+              ssl: {
+                ca,
+                rejectUnauthorized: true
+              }
+            });
+
+            try {
+              await client.connect();
+
+              const { rows } = await client.query(`
+                SELECT
+                  current_user AS username,
+                  s.ssl,
+                  s.version,
+                  s.cipher,
+                  r.rolsuper,
+                  r.rolcreatedb,
+                  r.rolcreaterole
+                FROM pg_stat_ssl s
+                JOIN pg_roles r ON r.rolname = current_user
+                WHERE s.pid = pg_backend_pid()
+              `);
+
+              const result = rows[0];
+
+              assert.equal(result.username, 'cowork_app');
+              assert.equal(result.ssl, true);
+              assert.equal(result.version, 'TLSv1.3');
+              assert.equal(result.rolsuper, false);
+              assert.equal(result.rolcreatedb, false);
+              assert.equal(result.rolcreaterole, false);
+
+              console.log(result);
+              console.log('POSTGRESQL_TLS13_PASS');
+              console.log('POSTGRESQL_LEAST_PRIVILEGE_PASS');
+            } finally {
+              await client.end();
+            }
+
+            const plaintext = new Client({
+              connectionString,
+              connectionTimeoutMillis: 5000,
+              ssl: false
+            });
+
+            try {
+              await assert.rejects(
+                () => plaintext.connect(),
+                error => error.code === '28000'
+              );
+
+              console.log('POSTGRESQL_PLAINTEXT_REJECTED');
+            } finally {
+              await plaintext.end().catch(() => {});
+            }
+
+            const untrusted = new Client({
+              connectionString,
+              connectionTimeoutMillis: 5000,
+              ssl: {
+                rejectUnauthorized: true
+              }
+            });
+
+            try {
+              await assert.rejects(
+                () => untrusted.connect(),
+                error => [
+                  'SELF_SIGNED_CERT_IN_CHAIN',
+                  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+                  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+                  'DEPTH_ZERO_SELF_SIGNED_CERT'
+                ].includes(error.code)
+              );
+
+              console.log('POSTGRESQL_UNTRUSTED_CA_REJECTED');
+            } finally {
+              await untrusted.end().catch(() => {});
+            }
+
+            console.log('CI_POSTGRESQL_TLS_SECURITY_PASS');
+          }
+
+          main().catch(error => {
+            console.error(
+              'PostgreSQL TLS validation failed:',
+              error.code || error.name
+            );
+            process.exitCode = 1;
+          });
+          NODE
+
+      - name: Verify runtime hardening
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          for service in api db nginx; do
+            case "$service" in
+              api) uid=1000 ;;
+              db) uid=70 ;;
+              nginx) uid=101 ;;
+            esac
+
+            cid="$(docker compose ps -q "$service")"
+
+            test "$(docker exec "$cid" id -u)" = "$uid"
+
+            docker exec "$cid" cat /proc/1/status |
+              grep -Eq '^CapEff:[[:space:]]+0000000000000000$'
+
+            docker exec "$cid" cat /proc/1/status |
+              grep -Eq '^NoNewPrivs:[[:space:]]+1$'
+
+            docker exec "$cid" cat /proc/1/status |
+              grep -Eq '^Seccomp:[[:space:]]+2$'
+
+            test "$(docker inspect "$cid" \
+              --format '{{json .HostConfig.CapDrop}}')" = '["ALL"]'
+
+            if [[ "$service" != "db" ]]; then
+              test "$(docker inspect "$cid" \
+                --format '{{.HostConfig.ReadonlyRootfs}}')" = "true"
+            fi
+
+            echo "$service : RUNTIME_SECURITY_PASS"
+          done
+
+          for service in api db; do
+            cid="$(docker compose ps -q "$service")"
+            test -z "$(docker port "$cid")"
+          done
+
+          test "$(docker network inspect cowork-cd-test_backend \
+            --format '{{.Internal}}')" = "true"
+
+          echo "NETWORK_SECURITY_PASS"
+
+      - name: Cleanup temporary environment
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          result=0
+
+          if [[ -f "$RUNNER_TEMP/cowork-ci-local.yml" ]]; then
+            docker compose down -v --remove-orphans || result=1
+          fi
+
+          sudo rm -rf -- \
+            "$GITHUB_WORKSPACE/infra/nginx/certs" \
+            "$GITHUB_WORKSPACE/db/tls/certs" \
+            "$RUNNER_TEMP/cowork-ci-pki"
+
+          rm -f "$RUNNER_TEMP/cowork-ci-local.yml"
+          rm -f "$RUNNER_TEMP/cowork-headers.txt"
+
+          test "$result" = "0"
+
+          echo "CI_CLEANUP_PASS"
+
+      - name: Deployment test summary
+        if: success()
+        run: |
+          {
+            echo "## SECURE DEPLOYMENT TEST PASSED"
+            echo "Commit: $GITHUB_SHA"
+            echo "- Three validated images: PASS"
+            echo "- HTTPS TLS 1.2 and 1.3: PASS"
+            echo "- HSTS: PASS"
+            echo "- PostgreSQL TLS 1.3: PASS"
+            echo "- PostgreSQL plaintext rejection: PASS"
+            echo "- PostgreSQL untrusted CA rejection: PASS"
+            echo "- PostgreSQL least privilege: PASS"
+            echo "- Metrics authentication: PASS"
+            echo "- Non-root runtime: PASS"
+            echo "- Network isolation: PASS"
+            echo "- Temporary environment cleanup: PASS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  publish-acr:
+    name: Publish Validated Images to Azure ACR
+    runs-on: ubuntu-latest
+    needs: deploy-test
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    timeout-minutes: 25
+
+    permissions:
+      contents: read
+      id-token: write
+
+    outputs:
+      api_image: ${{ steps.publish.outputs.api_image }}
+      postgres_image: ${{ steps.publish.outputs.postgres_image }}
+      nginx_image: ${{ steps.publish.outputs.nginx_image }}
+
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download validated images
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: validated-images-${{ github.sha }}
+          path: validated-images
+
+      - name: Verify and load validated images
+        run: |
+          bash infra/azure/deploy/load-validated-images.sh \
+            validated-images "$GITHUB_SHA"
+
+      - name: Authenticate to Azure using OIDC
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Publish validated images by digest
+        id: publish
+        env:
+          ACR_NAME: acrcoworke44eea00df2c
+        run: |
+          bash infra/azure/deploy/publish-validated-images.sh \
+            "$GITHUB_SHA" "$ACR_NAME"
+
+      - name: Publication summary
+        if: success()
+        run: |
+          {
+            echo "## AZURE ACR PUBLICATION PASSED"
+            echo "Commit: $GITHUB_SHA"
+            echo "- Azure OIDC authentication: PASS"
+            echo "- API image publication: PASS"
+            echo "- PostgreSQL image publication: PASS"
+            echo "- Nginx image publication: PASS"
+            echo "- Registry digest verification: PASS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clear Azure CLI session
+        if: always()
+        run: az account clear
+
+  deploy-azure:
+    name: Secure Azure Staging Deployment
+    runs-on: ubuntu-latest
+    needs: publish-acr
+    if: github.ref == 'refs/heads/main'
+    environment: staging
+    timeout-minutes: 40
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout validated commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Authenticate to Azure using OIDC
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Transfer validated deployment files
+        shell: bash
+        run: |
+          bash infra/azure/deploy/transfer-deployment-files.sh \
+            "$GITHUB_SHA"
+
+      - name: Deploy and verify Azure staging
+        shell: bash
+        env:
+          API_IMAGE: ${{ needs.publish-acr.outputs.api_image }}
+          DB_IMAGE: ${{ needs.publish-acr.outputs.postgres_image }}
+          NGINX_IMAGE: ${{ needs.publish-acr.outputs.nginx_image }}
+        run: |
+          bash infra/azure/deploy/deploy-azure-cd.sh \
+            "$GITHUB_SHA" \
+            "$API_IMAGE" \
+            "$DB_IMAGE" \
+            "$NGINX_IMAGE"
+
+      - name: Azure deployment summary
+        if: success()
+        run: |
+          {
+            echo "## SECURE AZURE STAGING DEPLOYMENT PASSED"
+            echo "Commit: $GITHUB_SHA"
+            echo "- Azure OIDC authentication: PASS"
+            echo "- Deployment files integrity: PASS"
+            echo "- Three images deployed by digest: PASS"
+            echo "- HTTPS and HSTS: PASS"
+            echo "- PostgreSQL TLS security: PASS"
+            echo "- Metrics authentication: PASS"
+            echo "- Runtime and network isolation: PASS"
+            echo "- Non-root containers: PASS"
+            echo "- PostgreSQL volume preserved: PASS"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deployment failure summary
+        if: failure()
+        run: |
+          {
+            echo "## AZURE STAGING DEPLOYMENT FAILED"
+            echo "Commit: $GITHUB_SHA"
+            echo "Review failed deployment or security checks."
+            echo "Manual recovery may be required."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clear Azure CLI session
+        if: always()
+        run: az account clear

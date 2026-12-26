@@ -1,0 +1,62 @@
+services:
+  db:
+    image: ${DB_IMAGE:?DB_IMAGE required}
+    user: "70:70"
+    entrypoint:
+      - /bin/sh
+      - /etc/postgresql-tls/start-tls.sh
+    ports: !reset []
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./infra/azure/deploy/start-postgresql-nonroot.sh:/etc/postgresql-tls/start-tls.sh:ro
+    tmpfs: !override
+      - /run/postgresql-tls:uid=70,gid=70,mode=0700
+    networks: !override
+      - backend
+
+  api:
+    build: !reset null
+    image: ${API_IMAGE:?API_IMAGE required}
+    ports: !reset []
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      TRUST_PROXY: "1"
+      CORS_ORIGINS: ${STAGING_CORS_ORIGINS:?STAGING_CORS_ORIGINS required}
+      METRICS_TOKEN: ${METRICS_TOKEN:?METRICS_TOKEN required}
+      DATABASE_SSL: "true"
+      DATABASE_SSL_CA_FILE: /etc/postgresql-ca/ca.crt
+      LOG_LEVEL: info
+    networks: !override
+      - frontend
+      - backend
+
+  nginx:
+    image: ${NGINX_IMAGE:?NGINX_IMAGE required}
+    user: "101:101"
+    cap_drop:
+      - ALL
+    ports: !override
+      - "443:8443"
+    networks: !override
+      - frontend
+    tmpfs: !override
+      - /tmp:uid=101,gid=101,mode=0700
+    volumes: !override
+      - ./infra/azure/deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/certs:/etc/nginx/certs:ro
+
+networks:
+  frontend:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "true"
+
+  backend:
+    driver: bridge
+    internal: true
+    driver_opts:
+      com.docker.network.bridge.enable_icc: "true"

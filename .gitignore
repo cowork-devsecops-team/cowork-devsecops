@@ -200,3 +200,20 @@ crash.log
 *.p12
 *.pfx
 *.csr
+
+# Additional coverage reports
+*.py.cover
+*.lcov
+cover/
+
+# Local messaging and database runtime data
+*.rdb
+*.aof
+*.pid
+mnesia/
+rabbitmq/
+rabbitmq-data/
+activemq-data/
+
+# Integration test container metadata
+.cowork-test-pg.container

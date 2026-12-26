@@ -1,0 +1,79 @@
+# Application OIDC GitHub -> Azure et verifications
+# Date: 2026-12-26 | Commit: 7173731c17acf6d1525f119940c05ae77b2e29a7 | Terraform 1.10.5 | AzureRM 4.81.0
+# Pre-controles: abonnement et tenant actifs identiques au plan ; plan create=5 no-op=13
+# Identifiants GUID masques ; aucun secret ni jeton
+
+## 1. terraform apply oidc.tfplan
+EXIT=0
+azurerm_role_definition.github_vm_deploy: Creating...
+azurerm_user_assigned_identity.github_staging: Creating...
+azurerm_user_assigned_identity.github_staging: Creation complete after 6s [id=/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-cowork-github-staging]
+azurerm_role_assignment.github_acr_push: Creating...
+azurerm_federated_identity_credential.github_staging: Creating...
+azurerm_role_definition.github_vm_deploy: Creation complete after 7s [id=/subscriptions/<redacted-guid>/providers/Microsoft.Authorization/roleDefinitions/<redacted-guid>|/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging]
+azurerm_role_assignment.github_vm_deploy: Creating...
+azurerm_federated_identity_credential.github_staging: Creation complete after 3s [id=/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging/providers/Microsoft.ManagedIdentity/userAssignedIdentities/id-cowork-github-staging/federatedIdentityCredentials/github-staging]
+azurerm_role_assignment.github_acr_push: Still creating... [10s elapsed]
+azurerm_role_assignment.github_vm_deploy: Still creating... [10s elapsed]
+azurerm_role_assignment.github_acr_push: Still creating... [20s elapsed]
+azurerm_role_assignment.github_vm_deploy: Still creating... [20s elapsed]
+azurerm_role_assignment.github_vm_deploy: Creation complete after 26s [id=/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging/providers/Microsoft.Compute/virtualMachines/vm-cowork-staging/providers/Microsoft.Authorization/roleAssignments/<redacted-guid>]
+azurerm_role_assignment.github_acr_push: Creation complete after 28s [id=/subscriptions/<redacted-guid>/resourceGroups/rg-cowork-staging/providers/Microsoft.ContainerRegistry/registries/acrcoworke44eea00df2c/providers/Microsoft.Authorization/roleAssignments/<redacted-guid>]
+
+Warning: Argument is deprecated
+
+  with azurerm_federated_identity_credential.github_staging,
+  on github-oidc.tf line 13, in resource "azurerm_federated_identity_credential" "github_staging":
+  13:   parent_id = azurerm_user_assigned_identity.github_staging.id
+
+`parent_id` has been renamed to `user_assigned_identity_id` and will be
+removed in v5.0 of the AzureRM Provider
+
+Apply complete! Resources: 5 added, 0 changed, 0 destroyed.
+
+Outputs:
+
+acr_login_server = "acrcoworke44eea00df2c.azurecr.io"
+acr_name = "acrcoworke44eea00df2c"
+github_oidc_client_id = "<redacted-guid>"
+github_oidc_subscription_id = "<redacted-guid>"
+github_oidc_tenant_id = "<redacted-guid>"
+key_vault_name = "kvcoworke44eea00df2c"
+key_vault_uri = "https://kvcoworke44eea00df2c.vault.azure.net/"
+resource_group_name = "rg-cowork-staging"
+vm_name = "vm-cowork-staging"
+
+
+## 2. Verification Azure (ARM, sans Microsoft Graph)
+exit=0
+=== Role assignments of the GitHub identity (whole subscription, ARM filter)
+CoWork Staging VM Deployment	ServicePrincipal	/subscriptions/<sub>/resourceGroups/rg-cowork-staging/providers/Microsoft.Compute/virtualMachines/vm-cowork-staging
+AcrPush	ServicePrincipal	/subscriptions/<sub>/resourceGroups/rg-cowork-staging/providers/Microsoft.ContainerRegistry/registries/acrcoworke44eea00df2c
+=== Assignment count
+2
+=== Assignments at subscription or resource group level (expected 0)
+0
+=== Custom role definition
+Microsoft.Compute/virtualMachines/read,Microsoft.Compute/virtualMachines/runCommand/action			/subscriptions/<sub>/resourceGroups/rg-cowork-staging
+=== Federated credentials on identity (expected 1)
+1
+=== VM power state
+VM deallocated
+VERIFY_DONE
+
+## 3. Controle de derive (terraform plan -detailed-exitcode)
+exit=0 refreshed=18
+
+No changes. Your infrastructure matches the configuration.
+
+Terraform has compared your real infrastructure against your configuration
+and found no differences, so no changes are needed.
+
+Warning: Argument is deprecated
+
+  with azurerm_federated_identity_credential.github_staging,
+  on github-oidc.tf line 13, in resource "azurerm_federated_identity_credential" "github_staging":
+  13:   parent_id = azurerm_user_assigned_identity.github_staging.id
+
+`parent_id` has been renamed to `user_assigned_identity_id` and will be
+removed in v5.0 of the AzureRM Provider

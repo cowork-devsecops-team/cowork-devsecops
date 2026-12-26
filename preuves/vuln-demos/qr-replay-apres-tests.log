@@ -1,0 +1,13 @@
+Scénario : rejeu QR après correction
+HEAD du code testé : 606d761329cd6bf24761d96dcdc290268fe3ed81
+Commande : npm test -- --runTestsByPath tests/qr-route.test.ts
+Résultat :
+
+> cowork-api@0.1.0 test
+> jest --runInBand --runTestsByPath tests/qr-route.test.ts
+
+Test Suites: 1 passed, 1 total
+Tests:       12 passed, 12 total
+Snapshots:   0 total
+Time:        3.18 s
+Ran all test suites within paths "tests/qr-route.test.ts".

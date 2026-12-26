@@ -6,6 +6,7 @@ const USER_ID = "77777777-7777-4777-8777-777777777777";
 const userRow = {
   id: USER_ID,
   email: "user@cowork.ma",
+  name: "Test",
   password_hash: "$2b$10$hashed-not-plaintext",
   role: "user",
   failed_logins: 0,
@@ -31,6 +32,7 @@ describe("PgUsersRepository.findById", () => {
     expect(user).toEqual({
       id: USER_ID,
       email: "user@cowork.ma",
+      name: "Test",
       passwordHash: "$2b$10$hashed-not-plaintext",
       role: "user",
       failedLogins: 0,
@@ -100,8 +102,8 @@ describe("PgUsersRepository.create", () => {
     });
 
     expect(query).toHaveBeenCalledWith(
-      expect.stringContaining("INSERT INTO users (email, password_hash, role)"),
-      ["user@cowork.ma", "$2b$10$hashed-not-plaintext", "user"],
+      expect.stringContaining("INSERT INTO users (email, name, password_hash, role)"),
+      ["user@cowork.ma", null, "$2b$10$hashed-not-plaintext", "user"],
     );
     expect(user.role).toBe("user");
     expect(user.id).toBe(USER_ID);
@@ -143,5 +145,27 @@ describe("PgUsersRepository.create", () => {
     const repo = repositoryWithQuery(query);
 
     await expect(repo.findById(USER_ID)).rejects.toThrow(/Role utilisateur invalide/);
+  });
+
+  // [TEST : verrouillage PostgreSQL] Les paramètres de seuil restent liés à la requête.
+  it("met à jour les échecs et réinitialise le verrou avec des requêtes paramétrées", async () => {
+    const query = jest.fn()
+      .mockResolvedValueOnce({ rows: [{ id: USER_ID }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [], rowCount: 1 });
+    const repo = repositoryWithQuery(query);
+
+    await repo.recordLoginFailure(USER_ID, 5, 900);
+    await repo.resetLoginFailures(USER_ID);
+
+    expect(query).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining("failed_logins + 1 >= $2"),
+      [USER_ID, 5, 900],
+    );
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining("failed_logins = 0, locked_until = NULL"),
+      [USER_ID],
+    );
   });
 });

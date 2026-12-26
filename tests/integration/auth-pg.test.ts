@@ -7,7 +7,7 @@
  * avec req.userId attendu par les routes Bookings (FK bookings.user_id).
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { Application } from "express";
@@ -17,6 +17,7 @@ import { createApp } from "../../src/app";
 import { PgUsersRepository } from "../../src/repositories/pg-users";
 import { PgBookingsRepository } from "../../src/repositories/pg-bookings";
 import { PgSpacesRepository } from "../../src/repositories/pg-spaces";
+import { PgPaymentsRepository } from "../../src/repositories/payments";
 import { createAuthRouter } from "../../src/routes/auth";
 import { createRequireAuth, SESSION_COOKIE_NAME } from "../../src/middleware/requireAuth";
 import { CSRF_COOKIE_NAME } from "../../src/middleware/requireCsrf";
@@ -47,7 +48,7 @@ function readDatabaseUrl(): string | null {
 
 const EMAIL = "authpg-it@cowork.ma";
 const EMAIL2 = "authpg-it2@cowork.ma";
-const PASSWORD = "MotDePasse!TresSolide123";
+const PASSWORD = randomBytes(32).toString("hex");
 const SPACE_ID = randomUUID();
 const BOOKING_DATE = "2043-01-15";
 
@@ -65,6 +66,8 @@ maybeDescribe("Auth ↔ PostgreSQL (intégration réelle)", () => {
   let session: string;
   let userId: string;
   let bookingId: string;
+  let paymentId: string;
+  let providerRef: string;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: DATABASE_URL ?? undefined });
@@ -92,7 +95,17 @@ maybeDescribe("Auth ↔ PostgreSQL (intégration réelle)", () => {
   });
 
   afterAll(async () => {
-    // Ordre FK : bookings → users, puis spaces/availabilities de la fixture.
+    // Ordre FK : événements/paiements → bookings → spaces et utilisateurs.
+    await pool.query(
+      `DELETE FROM payment_webhook_events
+       WHERE payment_id IN (SELECT id FROM payments WHERE booking_id IN
+         (SELECT id FROM bookings WHERE space_id = $1::uuid))`,
+      [SPACE_ID],
+    );
+    await pool.query(
+      "DELETE FROM payments WHERE booking_id IN (SELECT id FROM bookings WHERE space_id = $1::uuid)",
+      [SPACE_ID],
+    );
     await pool.query("DELETE FROM bookings WHERE space_id = $1::uuid", [SPACE_ID]);
     await pool.query("DELETE FROM availabilities WHERE space_id = $1::uuid", [SPACE_ID]);
     await pool.query("DELETE FROM spaces WHERE id = $1::uuid", [SPACE_ID]);
@@ -100,7 +113,7 @@ maybeDescribe("Auth ↔ PostgreSQL (intégration réelle)", () => {
     await pool.end();
   });
 
-  it("register crée l'utilisateur en PostgreSQL (201, UUID, sans name)", async () => {
+  it("register crée l'utilisateur en PostgreSQL (201, UUID et name)", async () => {
     const res = await csrfPost(app, "/auth/register")
       .send({ email: EMAIL, password: PASSWORD, name: "Auth PG" })
       .expect(201);
@@ -108,14 +121,14 @@ maybeDescribe("Auth ↔ PostgreSQL (intégration réelle)", () => {
     expect(res.body.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(res.body.email).toBe(EMAIL);
     expect(res.body.role).toBe("user");
-    // La table PG users n'a pas de colonne name : le champ est ignoré.
-    expect(res.body.name).toBeUndefined();
+    expect(res.body.name).toBe("Auth PG");
 
-    const row = await pool.query<{ id: string }>(
-      "SELECT id FROM users WHERE email = $1",
+    const row = await pool.query<{ id: string; name: string | null }>(
+      "SELECT id, name FROM users WHERE email = $1",
       [EMAIL],
     );
     expect(row.rows[0]?.id).toBe(res.body.id);
+    expect(row.rows[0]?.name).toBe("Auth PG");
     userId = res.body.id;
   });
 
@@ -140,6 +153,11 @@ maybeDescribe("Auth ↔ PostgreSQL (intégration réelle)", () => {
     await csrfPost(app, "/auth/login")
       .send({ email: EMAIL, password: "mauvais-mot-de-passe" })
       .expect(401);
+    const attempts = await pool.query<{ failed_logins: number }>(
+      "SELECT failed_logins FROM users WHERE id = $1::uuid",
+      [userId],
+    );
+    expect(attempts.rows[0]?.failed_logins).toBe(1);
   });
 
   it("GET /auth/me exige le cookie de session (401 sans)", async () => {
@@ -208,6 +226,35 @@ maybeDescribe("Auth ↔ PostgreSQL (intégration réelle)", () => {
     bookingId = res.body.id;
   });
 
+  // [TEST : paiement PostgreSQL] Le montant et la devise viennent de la réservation persistée.
+  it("réserve un paiement idempotent depuis le prix DB", async () => {
+    const payments = new PgPaymentsRepository(pool);
+    const idempotencyKeyHash = createHash("sha256")
+      .update(randomBytes(32))
+      .digest("hex");
+    const draft = { bookingId, userId, idempotencyKeyHash };
+    const first = await payments.reserve(draft);
+
+    expect(first.kind).toBe("created");
+    if (first.kind !== "created") throw new Error("Réservation du paiement PostgreSQL échouée");
+    paymentId = first.payment.id;
+    expect(first.payment.amountCents).toBe(1500);
+    expect(first.payment.currency).toBe("MAD");
+    expect(first.payment.status).toBe("pending");
+    expect(first.payment.providerRef).toBeNull();
+    expect(first.payment.checkoutUrl).toBeNull();
+
+    providerRef = `provider-session-${randomUUID()}`;
+    const checkoutUrl = `https://payments.example.test/checkout/${randomUUID()}`;
+    const checkout = await payments.setCheckoutSession(paymentId, providerRef, checkoutUrl);
+    expect(checkout).toMatchObject({ providerRef, checkoutUrl });
+
+    const replay = await payments.reserve(draft);
+    expect(replay.kind).toBe("existing");
+    if (replay.kind !== "existing") throw new Error("Rejeu idempotent non reconnu");
+    expect(replay.payment.id).toBe(paymentId);
+  });
+
   it("GET /bookings/:id retourne la réservation au propriétaire", async () => {
     const res = await request(app)
       .get(`/bookings/${bookingId}`)
@@ -225,6 +272,34 @@ maybeDescribe("Auth ↔ PostgreSQL (intégration réelle)", () => {
     expect(res.body.error.code).toBe("payment_required");
   });
 
+  // [TEST : webhook transactionnel] Le reçu, le paiement et la réservation changent une seule fois.
+  it("applique le webhook une seule fois et rejette la rétrogradation d'état", async () => {
+    const payments = new PgPaymentsRepository(pool);
+    const eventId = randomUUID();
+    await expect(
+      payments.applyWebhook(eventId, providerRef, "succeeded"),
+    ).resolves.toBe("applied");
+    await expect(
+      payments.applyWebhook(eventId, providerRef, "succeeded"),
+    ).resolves.toBe("duplicate");
+
+    const stored = await pool.query<{ payment_status: string; booking_status: string; event_count: number }>(
+      `SELECT p.status AS payment_status, b.status AS booking_status,
+              (SELECT count(*)::int FROM payment_webhook_events e WHERE e.payment_id = p.id) AS event_count
+       FROM payments p JOIN bookings b ON b.id = p.booking_id
+       WHERE p.id = $1::uuid`,
+      [paymentId],
+    );
+    expect(stored.rows[0]).toEqual({
+      payment_status: "succeeded",
+      booking_status: "paid",
+      event_count: 1,
+    });
+    await expect(
+      payments.applyWebhook(randomUUID(), providerRef, "failed"),
+    ).resolves.toBe("invalid_transition");
+  });
+
   it("un autre utilisateur ne voit pas la réservation (404, pas de fuite)", async () => {
     await csrfPost(app, "/auth/register")
       .send({ email: EMAIL2, password: PASSWORD })
@@ -233,6 +308,11 @@ maybeDescribe("Auth ↔ PostgreSQL (intégration réelle)", () => {
       .send({ email: EMAIL2, password: PASSWORD })
       .expect(200);
     const otherSession = sessionCookieOf(login);
+    const payments = new PgPaymentsRepository(pool);
+    const otherUserId = login.body.user.id;
+    if (typeof otherUserId !== "string") throw new Error("UUID du second utilisateur absent");
+    await expect(payments.findForOwner(bookingId, userId)).resolves.toMatchObject({ id: paymentId });
+    await expect(payments.findForOwner(bookingId, otherUserId)).resolves.toBeUndefined();
 
     await request(app)
       .get(`/bookings/${bookingId}`)

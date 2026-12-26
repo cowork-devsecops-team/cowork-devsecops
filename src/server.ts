@@ -15,9 +15,8 @@ const scanStore = pool ? new PgScanStore(pool) : undefined;
 const bookings = pool ? new PgBookingsRepository(pool) : undefined;
 const spaces = pool ? new PgSpacesRepository(pool) : undefined;
 
-// Auth sur PostgreSQL quand DATABASE_URL est configurée (obligatoire en
-// production). Sans base configurée (dev local), createApp() utilise le
-// repli SQLite chargé à la demande — jamais ouvert en production.
+// [SÉCURITÉ : source utilisateur] PostgreSQL est obligatoire en production ;
+// le fallback sans base est mémoire et éphémère, sans stockage SQLite.
 const users = pool ? new PgUsersRepository(pool) : undefined;
 const requireAuthMw = users ? createRequireAuth(users) : undefined;
 const authRouter = users && requireAuthMw

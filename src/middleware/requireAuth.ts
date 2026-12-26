@@ -34,7 +34,7 @@ function isAuthRole(value: unknown): value is AuthRole {
  *
  * Le rôle est relu en base à chaque requête (le store utilisateur fait foi
  * sur les claims JWT) via UsersRepository — PostgreSQL en production,
- * adaptateur SQLite pour les tests. La vérification devient asynchrone :
+ * mémoire en développement/tests. La vérification devient asynchrone :
  * une panne du store remonte en erreur 500 (next(err)), jamais en 401.
  */
 export function createRequireAuth(users: UsersRepository): RequestHandler {

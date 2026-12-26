@@ -29,7 +29,7 @@ export interface AppDependencies {
   requireManager?: RequestHandler;
   qrVerifyRateLimit?: RateLimitRequestHandler;
   qrNowSeconds?: () => number;
-  /** Router /auth injecté (PostgreSQL en production). Absent : repli SQLite différé (tests/dev). */
+  /** Router /auth injecté (PostgreSQL en production). Absent : repli mémoire éphémère. */
   authRouter?: RequestHandler;
   /** Logger pino injecté (tests, rôle D). Absent : logger par défaut du serveur. */
   logger?: Logger;

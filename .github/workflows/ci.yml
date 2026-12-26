@@ -39,9 +39,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      # npm ci complet (scripts autorises) : better-sqlite3 a besoin de son script
-      # d'installation (prebuild-install) pour fournir le binding natif requis par db.ts.
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Audit des dépendances de production
         run: npm audit --audit-level=moderate --omit=dev
       - name: Audit complet des dépendances (production + développement, non bloquant temporairement)
@@ -68,7 +66,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - name: Tests d'integration PostgreSQL (Spaces, Bookings et QR)
         run: npm run test:integration
       - name: Resume tests d'integration

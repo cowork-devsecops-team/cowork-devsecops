@@ -11,15 +11,13 @@ export { EmailExistsError } from "./users";
 /**
  * Ligne `users` PostgreSQL telle que stockée par db/init/01-schema.sql.
  *
- * Le schéma PG ne contient PAS de colonne `name` (contrairement à la table
- * SQLite du Rôle A) : ce champ est donc absent de PgUser. Son sort (ajout
- * d'une colonne ou abandon du champ) est une décision en attente de Mohamed.
- * De même, `password_hash` est un TEXT opaque : le format du haché (bcrypt
- * côté A aujourd'hui) n'est pas imposé par la base et reste à trancher.
+ * `name` est nullable pour conserver le contrat Auth ; le hash reste un
+ * texte opaque produit par bcryptjs côté Auth.
  */
 export interface PgUser {
   id: string;
   email: string;
+  name: string | null;
   passwordHash: string;
   role: AuthRole;
   failedLogins: number;
@@ -30,6 +28,7 @@ export interface PgUser {
 interface UserRow {
   id: string;
   email: string;
+  name: string | null;
   password_hash: string;
   role: string;
   failed_logins: number;
@@ -38,7 +37,7 @@ interface UserRow {
 }
 
 const USER_COLUMNS =
-  "id, email, password_hash, role, failed_logins, locked_until, created_at";
+  "id, email, name, password_hash, role, failed_logins, locked_until, created_at";
 
 function hasPgCode(error: unknown, code: string): boolean {
   return typeof error === "object" && error !== null && "code" in error
@@ -57,6 +56,7 @@ function mapUser(row: UserRow): PgUser {
   return {
     id: row.id,
     email: row.email,
+    name: row.name,
     passwordHash: row.password_hash,
     role: row.role,
     failedLogins: row.failed_logins,
@@ -66,11 +66,9 @@ function mapUser(row: UserRow): PgUser {
 }
 
 /**
- * Repository PostgreSQL des utilisateurs, calqué sur les seules opérations
- * que le code Auth du Rôle A utilise aujourd'hui sur la table SQLite `users` :
- * recherche par id (requireAuth, /me) et par email (login), création
- * (register). Aucune écriture de mot de passe en clair : le hash est fourni
- * par l'appelant et stocké tel quel dans `password_hash` (TEXT).
+ * Repository PostgreSQL des utilisateurs pour Auth : recherche par UUID,
+ * email, création et suivi atomique des échecs de connexion. Le hash est
+ * fourni par l'appelant et stocké tel quel dans `password_hash` (TEXT).
  *
  * Le Pool est injecté (créé une fois dans server.ts) : ce repository ne
  * crée pas de connexion lui-même.
@@ -112,16 +110,15 @@ export class PgUsersRepository implements UsersRepository {
    * (bcrypt côté A) — jamais de clair ici. `role` est restreint par le CHECK
    * SQL à 'user' | 'manager'. Une violation d'unicité sur email lève
    * EmailExistsError (équivalent du 409 email_exists de la route register).
-   * `input.name` est accepté par le contrat mais ignoré : la table PG
-   * `users` ne possède pas de colonne `name` (écart en attente de Mohamed).
+   * Le nom est facultatif ; les comptes migrés sans ce champ restent valides.
    */
   async create(input: CreateUserInput): Promise<PgUser> {
     try {
       const result = await this.pool.query<UserRow>(
-        `INSERT INTO users (email, password_hash, role)
-         VALUES ($1, $2, $3)
+        `INSERT INTO users (email, name, password_hash, role)
+         VALUES ($1, $2, $3, $4)
          RETURNING ${USER_COLUMNS}`,
-        [input.email, input.passwordHash, input.role],
+        [input.email, input.name ?? null, input.passwordHash, input.role],
       );
       const row = result.rows[0];
       if (!row) throw new Error("INSERT users : aucune ligne retournée");
@@ -130,5 +127,30 @@ export class PgUsersRepository implements UsersRepository {
       if (hasPgCode(error, "23505")) throw new EmailExistsError();
       throw error;
     }
+  }
+
+  // [SÉCURITÉ : verrouillage du compte] L'incrément et le verrou sont une seule écriture atomique.
+  async recordLoginFailure(id: string, maxAttempts: number, lockSeconds: number): Promise<void> {
+    const result = await this.pool.query(
+      `UPDATE users
+       SET failed_logins = CASE WHEN locked_until <= now() THEN 1 ELSE failed_logins + 1 END,
+           locked_until = CASE
+             WHEN locked_until > now() THEN locked_until
+             WHEN locked_until <= now() THEN NULL
+             WHEN failed_logins + 1 >= $2 THEN now() + ($3 * interval '1 second')
+             ELSE locked_until
+           END
+       WHERE id = $1::uuid
+       RETURNING id`,
+      [id, maxAttempts, lockSeconds],
+    );
+    if (!result.rowCount) throw new Error("Utilisateur absent lors de l'enregistrement de l'échec");
+  }
+
+  async resetLoginFailures(id: string): Promise<void> {
+    await this.pool.query(
+      "UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1::uuid",
+      [id],
+    );
   }
 }

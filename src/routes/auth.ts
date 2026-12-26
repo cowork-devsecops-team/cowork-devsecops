@@ -23,13 +23,15 @@ import { EmailExistsError } from "../repositories/users";
 import type { UserAccount, UsersRepository } from "../repositories/users";
 
 export interface AuthRouterDeps {
-  /** Store utilisateur : PostgreSQL en production, SQLite pour les tests. */
+  /** Store utilisateur : PostgreSQL en production, mémoire en local/tests. */
   users: UsersRepository;
   /** Middleware requireAuth compatible (createRequireAuth(users) en prod). */
   requireAuth: RequestHandler;
 }
 
 const SESSION_MAX_AGE_MS = 60 * 60 * 1000;
+const LOGIN_FAILURE_LIMIT = 5;
+const LOGIN_LOCK_SECONDS = 15 * 60;
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(32).toString("hex"), 10);
 
 function toPublicUser(user: Pick<UserAccount, "id" | "email" | "name" | "role">) {
@@ -105,12 +107,17 @@ export function createAuthRouter({ users, requireAuth }: AuthRouterDeps): Router
 
     const hashToCompare = user ? user.passwordHash : DUMMY_PASSWORD_HASH;
     const isPasswordValid = await bcrypt.compare(password, hashToCompare);
+    const accountLocked = Boolean(user?.lockedUntil && user.lockedUntil.getTime() > Date.now());
 
-    if (!user || !isPasswordValid) {
+    if (!user || !isPasswordValid || accountLocked) {
+      if (user && !accountLocked) {
+        await users.recordLoginFailure(user.id, LOGIN_FAILURE_LIMIT, LOGIN_LOCK_SECONDS);
+      }
       // [OBSERVABILITÉ : échec de connexion] L'audit interne conserve l'identité connue sans modifier la réponse publique.
       logAuthAudit("AUTH_FAILED", req, user?.id ?? null, 401, "invalid_credentials");
       throw new AppError(401, "invalid_credentials", "Identifiants invalides");
     }
+    await users.resetLoginFailures(user.id);
 
     // [OBSERVABILITÉ : connexion réussie] Seuls les champs d'audit autorisés sont transmis au logger.
     logAuthAudit("AUTH_SUCCESS", req, user.id, 200, "credentials_valid");

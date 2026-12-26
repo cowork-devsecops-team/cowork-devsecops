@@ -3,21 +3,17 @@ import type { AuthRole } from "../middleware/requireAuth";
 /**
  * Contrat du store utilisateur, indépendant du moteur de persistance.
  *
- * Deux implémentations :
- * - PgUsersRepository (production, PostgreSQL — source unique convenue) ;
- * - SqliteUsersRepository (tests unitaires et dev sans DATABASE_URL).
- *
- * `name` est optionnel : la table PG `users` ne possède pas cette colonne
- * (écart avec le schéma SQLite de Role A — décision Mohamed en attente).
- * Quand le store est PostgreSQL, `name` vaut undefined et n'apparaît pas
- * dans les réponses publiques.
+ * Implémentations : PgUsersRepository (production) et InMemoryUsersRepository
+ * (tests/dev sans DATABASE_URL). PostgreSQL est la seule persistance durable.
  */
 export interface UserAccount {
   id: string;
   email: string;
-  name?: string | null;
+  name: string | null;
   passwordHash: string;
   role: AuthRole;
+  failedLogins: number;
+  lockedUntil: Date | null;
 }
 
 export interface CreateUserInput {
@@ -31,6 +27,8 @@ export interface UsersRepository {
   findById(id: string): Promise<UserAccount | undefined>;
   findByEmail(email: string): Promise<UserAccount | undefined>;
   create(input: CreateUserInput): Promise<UserAccount>;
+  recordLoginFailure(id: string, maxAttempts: number, lockSeconds: number): Promise<void>;
+  resetLoginFailures(id: string): Promise<void>;
 }
 
 /** Erreur métier : l'email est déjà pris (violation d'unicité). */

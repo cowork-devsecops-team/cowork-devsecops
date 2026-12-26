@@ -2,11 +2,11 @@ import { randomBytes } from "node:crypto";
 import request from "supertest";
 import type { Logger } from "pino";
 import { createApp } from "../src/app";
-import { db } from "../src/db";
 import { config } from "../src/config";
 import { createLogger } from "../src/logger";
 import { resetLoginRateLimitForTests } from "../src/middleware/loginRateLimit";
 import { CSRF_COOKIE_NAME } from "../src/middleware/requireCsrf";
+import { createInMemoryAuthApp } from "./helpers/in-memory-auth-app";
 
 // [TEST : protection CSRF] Les tentatives de connexion portent le cookie et l'en-tête associés.
 function loginPost(app: ReturnType<typeof createApp>) {
@@ -65,8 +65,7 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
   // [TEST : anti-énumération et audit] L'API répond pareil pour compte connu et inconnu.
   it("journalise les échecs avec userId exact ou null sans divulguer de secret", async () => {
     const captured = captureLogger();
-    const app = createApp({ logger: captured.logger });
-    const known = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
+    const { app, user: known } = await createInMemoryAuthApp(captured.logger);
     const knownResponse = await loginPost(app).send({ email: "test@cowork.ma", password: "BadPass-known" });
     const unknownResponse = await loginPost(app).send({ email: "nobody@cowork.local", password: "BadPass-unknown" });
 
@@ -93,14 +92,13 @@ describe("Étape 5 — limiteur et audit de connexion", () => {
   // [TEST : audit de succès] La connexion réussie journalise l'identifiant sans cookie/JWT.
   it("journalise AUTH_SUCCESS avec userId et n'écrit aucun jeton", async () => {
     const captured = captureLogger();
-    const app = createApp({ logger: captured.logger });
-    const user = db.prepare("SELECT id FROM users WHERE email = ?").get("test@cowork.ma") as { id: string };
-    const response = await loginPost(app).send({ email: "test@cowork.ma", password: "Password123!" });
+    const { app, user, password } = await createInMemoryAuthApp(captured.logger);
+    const response = await loginPost(app).send({ email: "test@cowork.ma", password });
     expect(response.status).toBe(200);
 
     const success = captured.entries().find((entry) => entry.event === "AUTH_SUCCESS");
     expect(success).toMatchObject({ service: "cowork-api", userId: user.id, method: "POST", path: "/auth/login", statusCode: 200, reason: "credentials_valid" });
-    expect(captured.raw()).not.toContain("Password123!");
+    expect(captured.raw()).not.toContain(password);
     expect(captured.raw()).not.toContain(response.headers["set-cookie"]?.[0]?.split(";")[0] ?? "never-match");
     expect(captured.raw()).not.toMatch(/eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/);
   });

@@ -27,7 +27,7 @@ describe("corps de requete invalide (defaut trouve par ZAP)", () => {
   it("JSON mal forme : 400, pas 500", async () => {
     const res = await post('{"a":');
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: { code: "invalid_request", message: "Requete invalide" } });
+    expect(res.body).toEqual({ error: { code: "invalid_request", message: "Corps webhook invalide" } });
   });
 
   it("JSON qui n'est pas un objet (ex. une chaine) : 400", async () => {

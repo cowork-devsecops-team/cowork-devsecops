@@ -64,7 +64,7 @@ async function createFixture(gateway?: PaymentGateway, logger?: Logger) {
   const app = createApp({
     bookings,
     payments,
-    gateway: gateway ?? defaultGateway,
+    paymentGateway: gateway ?? defaultGateway,
     requireAuth: testRequireAuth,
     webhookSecret,
     paymentReturnUrl: "https://cowork.example.invalid/payment-result",

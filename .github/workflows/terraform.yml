@@ -16,7 +16,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: terraform fmt, init, validate
         run: |
           docker run --rm -v "$PWD/infra:/w" -w /w hashicorp/terraform:1.10 fmt -check -diff
@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: validate
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Trivy configuration (Terraform)
         uses: aquasecurity/trivy-action@v0.36.0
         with:

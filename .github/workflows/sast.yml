@@ -15,11 +15,13 @@ jobs:
     name: sast-semgrep
     runs-on: ubuntu-latest
     container:
-      image: semgrep/semgrep
+      image: semgrep/semgrep:1.190.0@sha256:7addb2e70ff1a67e571b3b5ace219c6148b3cb0ba533008a6e1cf5d6ef164402
     steps:
       - uses: actions/checkout@v4
+      - name: Tests des regles Semgrep personnalisees
+        run: semgrep --test rules/
       - name: Semgrep (regles Node et Express)
-        run: semgrep scan --config p/nodejs --config p/expressjs --config p/security-audit --error --sarif --output semgrep.sarif .
+        run: semgrep scan --config p/nodejs --config p/expressjs --config p/security-audit --config rules/ --exclude=rules/no-exec-with-user-input.ts --error --sarif --output semgrep.sarif .
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -43,6 +45,7 @@ jobs:
       - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
+          config-file: .github/codeql/codeql-config.yml
       - uses: github/codeql-action/analyze@v4
       - name: Resume SAST CodeQL
         if: failure()

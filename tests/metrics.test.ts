@@ -22,7 +22,7 @@ describe("metriques Prometheus (GET /metrics)", () => {
   });
 
   it("n'ecrit jamais le chemin reel d'une route inconnue (pas d'identifiant dans les metriques)", async () => {
-    await request(app).get("/inexistant/id-tres-unique-123");
+    await request(app).get("/inconnu/id-tres-unique-123");
     const res = await request(app).get("/metrics");
     expect(res.text).toMatch(/route="unmatched",status="404"/);
     expect(res.text).not.toContain("id-tres-unique-123");

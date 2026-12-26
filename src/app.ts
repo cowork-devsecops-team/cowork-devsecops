@@ -2,15 +2,17 @@ import express, { type RequestHandler } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
 import type { Logger } from "pino";
 import { config } from "./config";
 import { authRouter } from "./routes/auth";
 import { healthRouter } from "./routes/health";
 import { createSpacesRouter } from "./routes/spaces";
 import { createBookingsRouter } from "./routes/bookings";
+import { createQrRouter } from "./routes/qr";
 import { InMemoryBookingsRepository, type BookingsRepository } from "./repositories/bookings";
-import { InMemorySpacesRepository } from "./repositories/spaces";
+import { InMemorySpacesRepository, type SpacesRepository } from "./repositories/spaces";
+import { InMemoryScanStore, type ScanStore } from "./services/qr";
 import { createMetricsRouter, metricsMiddleware } from "./metrics";
 import { logger } from "./logger";
 import { requestLogger } from "./middleware/requestLogger";
@@ -21,6 +23,13 @@ import { requireCsrf } from "./middleware/requireCsrf";
 export interface AppDependencies {
   requireAuth?: RequestHandler;
   bookings?: BookingsRepository;
+  spaces?: SpacesRepository;
+  bookingRateLimit?: RateLimitRequestHandler;
+  scanStore?: ScanStore;
+  requireManager?: RequestHandler;
+  qrVerifyRateLimit?: RateLimitRequestHandler;
+  qrNowSeconds?: () => number;
+  /** Logger pino injecté (tests, rôle D). Absent : logger par défaut du serveur. */
   logger?: Logger;
   rateLimitMax?: number;
 }
@@ -29,11 +38,14 @@ export interface AppDependencies {
 export function createApp(deps: AppDependencies = {}) {
   const app = express();
   const bookings = deps.bookings ?? new InMemoryBookingsRepository();
-  const spaces = new InMemorySpacesRepository();
+  const spaces = deps.spaces ?? new InMemorySpacesRepository();
+  const scanStore = deps.scanStore ?? new InMemoryScanStore();
   const requestLog = deps.logger ?? logger;
 
   app.set("trust proxy", config.trustProxy);
   app.disable("x-powered-by");
+
+  // En premier : même les requêtes refusées plus loin (CORS, 429) sont journalisées.
   app.use(requestLogger(requestLog));
   app.use(metricsMiddleware);
   app.use(helmet());
@@ -55,11 +67,23 @@ export function createApp(deps: AppDependencies = {}) {
   const generalLimit = deps.rateLimitMax ?? config.rateLimitMax;
   app.use(rateLimit({ windowMs: 60_000, limit: generalLimit, standardHeaders: true, legacyHeaders: false }));
 
-  // [FIX : routes existantes] Monte santé, espaces, réservations, métriques et authentification.
+  // [FIX : routes existantes] Monte santé, métriques, espaces, réservations, QR et authentification.
   app.use("/health", healthRouter);
-  app.use("/spaces", createSpacesRouter(spaces, bookings));
-  app.use("/bookings", createBookingsRouter({ bookings, spaces, requireAuth: deps.requireAuth }));
   app.use("/metrics", createMetricsRouter(config.metricsToken));
+  app.use("/spaces", createSpacesRouter(spaces, bookings));
+  app.use("/bookings", createBookingsRouter({
+    bookings,
+    spaces,
+    requireAuth: deps.requireAuth,
+    rateLimit: deps.bookingRateLimit,
+  }));
+  app.use("/qr", createQrRouter({
+    scanStore,
+    requireAuth: deps.requireAuth,
+    requireManager: deps.requireManager,
+    rateLimit: deps.qrVerifyRateLimit,
+    nowSeconds: deps.qrNowSeconds,
+  }));
   app.use("/auth", authRouter);
 
   app.use(notFound);

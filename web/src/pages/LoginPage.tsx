@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
+import { API_BASE } from '../api';
+import { useRouter, RouterLink } from '../router';
 
 // [FIX : URL API] Chemin relatif → proxy Vite en dev, VITE_API_URL en prod.
-const API = import.meta.env.VITE_API_URL ?? '';
-
 export interface AuthUser {
   id: string;
   email: string;
@@ -15,7 +15,8 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const { route, navigate } = useRouter();
+  const mode = route === 'register' ? 'register' : 'login';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,7 +38,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
 
     try {
       // [SÉCURITÉ : protection CSRF] Obtient un jeton lié au cookie avant toute mutation d'authentification.
-      const csrfRes = await fetch(`${API}/auth/csrf`, {
+      const csrfRes = await fetch(`${API_BASE}/auth/csrf`, {
         credentials: 'include',
       });
       const csrfData = (await csrfRes.json()) as { csrfToken?: string };
@@ -46,7 +47,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
         return;
       }
 
-      const res = await fetch(`${API}${endpoint}`, {
+      const res = await fetch(`${API_BASE}${endpoint}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -72,15 +73,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
       }
 
       if (mode === 'register') {
-        setMode('login');
         setName('');
         setPassword('');
         setSuccess('Compte créé. Tu peux maintenant te connecter.');
+        navigate('/login');
         return;
       }
 
       if (data.user && data.csrfToken) {
         onLoginSuccess(data.user, data.csrfToken);
+        navigate('/');
       }
     } catch {
       setError('Impossible de joindre le serveur CoWork.');
@@ -90,84 +92,91 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <main className="auth-container">
-      <section className="auth-card">
-        <h1 className="auth-title">CoWork</h1>
-        <p className="auth-subtitle">
-          {mode === 'login'
-            ? 'Connecte-toi pour voir tes réservations.'
-            : 'Crée ton compte CoWork.'}
-        </p>
+    <div className="auth-page" lang="fr">
+      <header className="auth-header">
+        <RouterLink to="/" className="navbar-brand">CoWork</RouterLink>
+        <RouterLink to="/" className="auth-home-link">Back to Home</RouterLink>
+      </header>
+      <main className="auth-container">
+        <section className="auth-card" aria-labelledby="auth-title">
+          <RouterLink to="/" className="auth-brand-link">
+            <h1 className="auth-title" id="auth-title">CoWork</h1>
+          </RouterLink>
+          <p className="auth-subtitle">
+            {mode === 'login'
+              ? 'Connecte-toi pour voir tes réservations.'
+              : 'Crée ton compte CoWork.'}
+          </p>
 
-        <form className="auth-form" onSubmit={(e) => { void handleSubmit(e); }}>
-          {mode === 'register' && (
-            <input
-              type="text"
-              className="auth-input"
-              placeholder="Nom complet (optionnel)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              maxLength={100}
-            />
-          )}
-          <input
-            type="email"
-            className="auth-input"
-            placeholder="test@cowork.ma"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            className="auth-input"
-            placeholder="Mot de passe"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            minLength={mode === 'register' ? 12 : 1}
-            required
-          />
+          <form className="auth-form" onSubmit={(e) => { void handleSubmit(e); }}>
+            {mode === 'register' && (
+              <label className="auth-field">
+                <span>Nom complet (optionnel)</span>
+                <input
+                  type="text"
+                  className="auth-input"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={100}
+                />
+              </label>
+            )}
+            <label className="auth-field">
+              <span>Email</span>
+              <input
+                type="email"
+                className="auth-input"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </label>
+            <label className="auth-field">
+              <span>Mot de passe</span>
+              <input
+                type="password"
+                className="auth-input"
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                minLength={mode === 'register' ? 12 : 1}
+                required
+              />
+            </label>
 
-          {error && (
-            <div className="error-banner" role="alert">
-              {error}
-            </div>
-          )}
+            {error && <div className="error-banner" role="alert">{error}</div>}
 
-          {success && (
-            <div
-              className="error-banner"
-              style={{ background: '#ECFDF5', color: '#065F46' }}
-              role="status"
+            {success && (
+              <div className="success-banner" role="status">{success}</div>
+            )}
+
+            <button type="submit" className="btn-primary" disabled={loading}>
+              {loading
+                ? 'Chargement...'
+                : mode === 'login'
+                  ? 'Se connecter'
+                  : 'Créer un compte'}
+            </button>
+          </form>
+
+          <p className="auth-switch">
+            {mode === 'login' ? 'Pas encore de compte ? ' : 'Déjà inscrit ? '}
+            <RouterLink
+              to={mode === 'login' ? '/register' : '/login'}
+              className="btn-link-emerald"
+              onClick={() => {
+                setError(null);
+                setSuccess(null);
+              }}
             >
-              {success}
-            </div>
-          )}
-
-          <button type="submit" className="btn-primary" disabled={loading}>
-            {loading
-              ? 'Chargement...'
-              : mode === 'login'
-                ? 'Se connecter'
-                : 'Créer un compte'}
-          </button>
-        </form>
-
-        <p style={{ marginTop: '18px', textAlign: 'center', fontSize: '0.9rem' }}>
-          {mode === 'login' ? 'Pas encore de compte ? ' : 'Déjà inscrit ? '}
-          <button
-            type="button"
-            className="btn-link-emerald"
-            onClick={() => {
-              setMode(mode === 'login' ? 'register' : 'login');
-              setError(null);
-              setSuccess(null);
-            }}
-          >
-            {mode === 'login' ? 'Créer un compte' : 'Se connecter'}
-          </button>
-        </p>
-      </section>
-    </main>
+              {mode === 'login' ? 'Créer un compte' : 'Se connecter'}
+            </RouterLink>
+          </p>
+        </section>
+      </main>
+      <footer className="footer">CoWork · Démo / sandbox</footer>
+    </div>
   );
 };

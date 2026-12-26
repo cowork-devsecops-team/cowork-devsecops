@@ -1,134 +1,110 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { HomePage } from './pages/HomePage';
 import { LoginPage, type AuthUser } from './pages/LoginPage';
+import { API_BASE, fetchCsrfToken } from './api';
+import { RouterLink, RouterProvider, useRouter } from './router';
 import './styles/cowork.css';
 
-// [FIX : URL API] En développement, le proxy Vite redirige vers localhost:3000.
-// En production, VITE_API_URL (ex: https://api.cowork.example) est injecté au build.
-// Les chemins relatifs fonctionnent dans les deux cas.
-const API = import.meta.env.VITE_API_URL ?? '';
-
-export default function App() {
+function AppRoutes() {
+  const { route } = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [csrfToken, setCsrfToken] = useState('');
-  const [checkingSession, setCheckingSession] = useState(true);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const sessionGeneration = useRef(0);
 
+  // [FIX : session publique] Une session absente ou indisponible laisse le visiteur en mode invité.
   useEffect(() => {
-    const restoreSession = async () => {
-      // [FIX : borner la vérification de session pour éviter un écran bloqué]
-      const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), 5000);
-      try {
-        const meRes = await fetch(`${API}/auth/me`, {
-          credentials: 'include',
-          signal: controller.signal,
-        });
-        if (!meRes.ok) {
-          setUser(null);
-          return;
-        }
-        const meData = (await meRes.json()) as AuthUser;
-        setUser(meData);
+    const generation = sessionGeneration.current;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 5000);
 
-        const csrfRes = await fetch(`${API}/auth/csrf`, {
+    const restoreSession = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/auth/me`, {
           credentials: 'include',
           signal: controller.signal,
         });
-        if (csrfRes.ok) {
-          const csrfData = (await csrfRes.json()) as { csrfToken: string };
-          setCsrfToken(csrfData.csrfToken);
-        }
+        if (!response.ok) return;
+
+        const currentUser = (await response.json()) as AuthUser;
+        if (generation !== sessionGeneration.current) return;
+        setUser(currentUser);
+
+        const csrfResponse = await fetch(`${API_BASE}/auth/csrf`, {
+          credentials: 'include',
+          signal: controller.signal,
+        });
+        if (!csrfResponse.ok) return;
+        const csrfData = (await csrfResponse.json()) as { csrfToken: string };
+        if (generation === sessionGeneration.current) setCsrfToken(csrfData.csrfToken);
       } catch {
-        setUser(null);
+        if (generation === sessionGeneration.current) {
+          setUser(null);
+          setCsrfToken('');
+        }
       } finally {
-        // [FIX : libérer le délai et toujours terminer l'état de chargement]
         window.clearTimeout(timeoutId);
-        setCheckingSession(false);
       }
     };
 
     void restoreSession();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timeoutId);
+    };
   }, []);
 
   const handleLoginSuccess = (loggedUser: AuthUser, nextCsrfToken: string) => {
+    sessionGeneration.current += 1;
     setUser(loggedUser);
     setCsrfToken(nextCsrfToken);
   };
 
   const handleLogout = async () => {
-    let tokenToSend = csrfToken;
-    if (!tokenToSend) {
-      const csrfRes = await fetch(`${API}/auth/csrf`, {
+    setLogoutError(null);
+    try {
+      const token = csrfToken || await fetchCsrfToken();
+      const response = await fetch(`${API_BASE}/auth/logout`, {
+        method: 'POST',
         credentials: 'include',
+        headers: { 'X-CSRF-Token': token },
       });
-      if (csrfRes.ok) {
-        const csrfData = (await csrfRes.json()) as { csrfToken: string };
-        tokenToSend = csrfData.csrfToken;
-      }
+      if (!response.ok) throw new Error('La déconnexion a échoué. Réessayez.');
+      sessionGeneration.current += 1;
+      setUser(null);
+      setCsrfToken('');
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : 'La déconnexion a échoué.');
     }
-
-    await fetch(`${API}/auth/logout`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'X-CSRF-Token': tokenToSend,
-      },
-    });
-
-    setUser(null);
-    setCsrfToken('');
   };
 
-  if (checkingSession) {
+  if (route === 'home') {
     return (
-      <main className="auth-container">
-        <section className="auth-card">
-          <h1 className="auth-title">CoWork</h1>
-          <p className="auth-subtitle">Vérification de la session...</p>
-        </section>
-      </main>
+      <HomePage
+        user={user}
+        onLogout={() => { void handleLogout(); }}
+        logoutError={logoutError}
+      />
     );
   }
-
-  if (!user) {
+  if (route === 'login' || route === 'register') {
     return <LoginPage onLoginSuccess={handleLoginSuccess} />;
   }
 
   return (
-    <main className="auth-container">
-      <section className="auth-card">
-        <h1 className="auth-title">CoWork</h1>
-
-        {/* REMÉDIATION : rendu JSX standard — React échappe automatiquement tout HTML */}
-        <p className="auth-subtitle">Bienvenue, {user.name || user.email}</p>
-
-        <div
-          style={{
-            marginTop: '16px',
-            padding: '14px',
-            borderRadius: '10px',
-            background: '#F8FAFC',
-            border: '1px solid #E2E8F0',
-            textAlign: 'left',
-            fontSize: '0.9rem',
-          }}
-        >
-          <strong>Mes réservations</strong>
-          <p style={{ marginTop: '6px', color: '#475569' }}>
-            Rôle : {user.role} — Email : {user.email}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          className="btn-primary"
-          style={{ marginTop: '18px' }}
-          onClick={() => {
-            void handleLogout();
-          }}
-        >
-          Se déconnecter
-        </button>
-      </section>
+    <main className="error-page">
+      <p className="error-page-code" aria-hidden="true">404</p>
+      <h1 className="error-page-title">Page not found</h1>
+      <p className="error-page-desc">The page you requested does not exist.</p>
+      <RouterLink to="/" className="btn-primary error-home-link">Back to Home</RouterLink>
     </main>
+  );
+}
+
+export default function App() {
+  return (
+    <RouterProvider>
+      <AppRoutes />
+    </RouterProvider>
   );
 }

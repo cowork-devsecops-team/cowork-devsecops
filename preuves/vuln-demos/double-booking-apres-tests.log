@@ -16,3 +16,21 @@ Time:        0.899 s, estimated 2 s
 Ran all test suites with tests matching "utilise.*no_double_booking".
 
 [integration] conteneur PostgreSQL de test supprimé.
+
+Actualisation locale du 24 décembre 2026, sur la branche basée sur f1c74f3; assertion de persistance ajoutée au test.
+Commande exécutée : npm run test:integration -- --testNamePattern=utilise.*no_double_booking
+Résultat PostgreSQL 16 :
+
+> cowork-api@0.1.0 test:integration
+> jest --config jest.integration.config.js --runInBand --testNamePattern=utilise.*no_double_booking
+
+
+[integration] PostgreSQL 16 prêt sur 127.0.0.1:59668.
+
+[integration] conteneur PostgreSQL de test supprimé.
+
+Test Suites: 1 skipped, 1 passed, 1 of 2 total
+Tests:       11 skipped, 1 passed, 12 total
+Snapshots:   0 total
+Time:        1.278 s, estimated 5 s
+Ran all test suites with tests matching "utilise.*no_double_booking".

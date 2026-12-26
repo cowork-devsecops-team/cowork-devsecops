@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type Database from "better-sqlite3";
 import type { Space } from "./spaces";
 import { computePriceCents } from "../services/pricing";
 import { isBookableSlot } from "../services/slots";
@@ -27,6 +28,110 @@ export interface BookingsRepository {
   findByUserId(userId: string): Promise<Booking[]>;
   isReserved(spaceId: string, startsAt: Date, endsAt: Date): Promise<boolean>;
   cancel(id: string): Promise<Booking | undefined>;
+}
+
+type BookingRow = {
+  id: string;
+  space_id: string;
+  user_id: string;
+  starts_at: string;
+  ends_at: string;
+  price_cents: number;
+  currency: string;
+  status: Booking["status"];
+};
+
+function toBooking(row: BookingRow): Booking {
+  return {
+    id: row.id,
+    spaceId: row.space_id,
+    userId: row.user_id,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    priceCents: row.price_cents,
+    currency: row.currency,
+    status: row.status,
+  };
+}
+
+// [SÉCURITÉ : persistance] Les données de réservation sont écrites avec des requêtes paramétrées.
+export class SqliteBookingsRepository implements BookingsRepository {
+  constructor(private readonly database: Database.Database) {}
+
+  async create({ space, userId, startsAt, endsAt }: BookingDraft): Promise<Booking | undefined> {
+    const start = startsAt.getTime();
+    const end = endsAt.getTime();
+    if (!isBookableSlot(start, end)) throw new Error("Créneau invalide");
+
+    const transaction = this.database.transaction(() => {
+      const overlap = this.database.prepare(
+        `SELECT 1 FROM bookings
+         WHERE space_id = ? AND status <> 'cancelled' AND starts_at < ? AND ends_at > ?
+         LIMIT 1`,
+      ).get(space.id, endsAt.toISOString(), startsAt.toISOString());
+      if (overlap) return undefined;
+
+      const booking: Booking = {
+        id: randomUUID(),
+        spaceId: space.id,
+        userId,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        priceCents: computePriceCents(space.hourlyRateCents, startsAt, endsAt),
+        currency: space.currency,
+        status: "pending",
+      };
+      this.database.prepare(
+        `INSERT INTO bookings
+          (id, space_id, user_id, starts_at, ends_at, price_cents, currency, status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      ).run(
+        booking.id,
+        booking.spaceId,
+        booking.userId,
+        booking.startsAt,
+        booking.endsAt,
+        booking.priceCents,
+        booking.currency,
+        booking.status,
+      );
+      return booking;
+    });
+
+    return transaction();
+  }
+
+  async findById(id: string): Promise<Booking | undefined> {
+    const row = this.database.prepare(
+      `SELECT id, space_id, user_id, starts_at, ends_at, price_cents, currency, status
+       FROM bookings WHERE id = ?`,
+    ).get(id) as BookingRow | undefined;
+    return row ? toBooking(row) : undefined;
+  }
+
+  async findByUserId(userId: string): Promise<Booking[]> {
+    const rows = this.database.prepare(
+      `SELECT id, space_id, user_id, starts_at, ends_at, price_cents, currency, status
+       FROM bookings WHERE user_id = ? ORDER BY starts_at DESC`,
+    ).all(userId) as BookingRow[];
+    return rows.map(toBooking);
+  }
+
+  async isReserved(spaceId: string, startsAt: Date, endsAt: Date): Promise<boolean> {
+    if (!isBookableSlot(startsAt.getTime(), endsAt.getTime())) throw new Error("Créneau invalide");
+    return Boolean(this.database.prepare(
+      `SELECT 1 FROM bookings
+       WHERE space_id = ? AND status <> 'cancelled' AND starts_at < ? AND ends_at > ?
+       LIMIT 1`,
+    ).get(spaceId, endsAt.toISOString(), startsAt.toISOString()));
+  }
+
+  async cancel(id: string): Promise<Booking | undefined> {
+    this.database.prepare(
+      "UPDATE bookings SET status = 'cancelled' WHERE id = ? AND status = 'pending'",
+    ).run(id);
+    return this.findById(id);
+  }
 }
 
 export class InMemoryBookingsRepository implements BookingsRepository {

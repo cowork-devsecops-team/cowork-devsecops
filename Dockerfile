@@ -20,6 +20,8 @@ RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
 
 ENV NODE_ENV=production
 WORKDIR /app
+# [SÉCURITÉ : persistance] Le volume SQLite est inscriptible malgré la racine de conteneur en lecture seule.
+RUN mkdir -p /data && chown node:node /data
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/package.json ./package.json

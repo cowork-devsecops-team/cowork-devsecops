@@ -29,6 +29,13 @@ services:
       PORT: 3000
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8081}
       QR_SIGNING_KEY: ${QR_SIGNING_KEY:?QR_SIGNING_KEY manquant dans .env}
+      DATABASE_PATH: /data/cowork.sqlite
+      PAYMENTS_MODE: ${PAYMENTS_MODE:-disabled}
+      HYPERSWITCH_BASE_URL: ${HYPERSWITCH_BASE_URL:-}
+      HYPERSWITCH_API_KEY: ${HYPERSWITCH_API_KEY:-}
+      HYPERSWITCH_WEBHOOK_SECRET: ${HYPERSWITCH_WEBHOOK_SECRET:-}
+      HYPERSWITCH_TIMEOUT_MS: ${HYPERSWITCH_TIMEOUT_MS:-5000}
+      PAYMENTS_RETURN_URL: ${PAYMENTS_RETURN_URL:-}
       # Pas encore utilisée par l'API : prête pour quand la base sera branchée
       DATABASE_URL: postgres://cowork_app:${APP_DB_PASSWORD}@db:5432/${POSTGRES_DB:-cowork}
     depends_on:
@@ -36,6 +43,9 @@ services:
         condition: service_healthy
     ports:
       - "3000:3000"
+    # [SÉCURITÉ : données durables] Réservations, paiements et anti-rejeu survivent au redémarrage.
+    volumes:
+      - coworkdata:/data
     read_only: true
     tmpfs:
       - /tmp
@@ -46,3 +56,4 @@ services:
 
 volumes:
   pgdata:
+  coworkdata:

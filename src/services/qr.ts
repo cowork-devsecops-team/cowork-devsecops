@@ -49,7 +49,7 @@ export function verifyQr(token: string, key: string, nowSec = Math.floor(Date.no
 }
 
 // Anti-rejeu : un jeton ne doit etre accepte qu'une seule fois.
-// En production : table qr_scans avec contrainte UNIQUE sur jti (voir schema de C).
+// En production, PgScanStore persiste les jti dans qr_scans (schéma du rôle C).
 export interface ScanStore {
   /** Renvoie true si c'est la premiere utilisation de ce jeton. */
   markUsed(jti: string, bookingId: string): Promise<boolean>;

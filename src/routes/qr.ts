@@ -26,10 +26,12 @@ export function createQrRouter(options: {
   requireAuth?: RequireAuth;
   requireManager?: RequireAuth;
   rateLimit?: RateLimitRequestHandler;
+  nowSeconds?: () => number;
 } = {}) {
   const scanStore = options.scanStore ?? new InMemoryScanStore();
   const requireAuth = options.requireAuth ?? authenticationRequired;
   const requireManager = options.requireManager ?? managerForbidden;
+  const nowSeconds = options.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
 
   // Créé ici pour que chaque instance du router ait son propre MemoryStore.
   const verifyRateLimit = options.rateLimit ?? rateLimit({
@@ -48,7 +50,7 @@ export function createQrRouter(options: {
 
   router.post("/verify", verifyRateLimit, requireAuth, requireManager, async (req, res) => {
     const { token } = verifyQrBody.parse(req.body);
-    const result = verifyQr(token, config.qrSigningKey);
+    const result = verifyQr(token, config.qrSigningKey, nowSeconds());
     if (!result.ok) {
       res.json({ valid: false, reason: result.reason });
       return;

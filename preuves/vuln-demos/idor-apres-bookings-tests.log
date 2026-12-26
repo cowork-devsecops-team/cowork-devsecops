@@ -1,0 +1,13 @@
+Scénario : IDOR après correction
+HEAD du code testé : 606d761329cd6bf24761d96dcdc290268fe3ed81
+Commande : npm test -- --runTestsByPath tests/bookings.test.ts
+Résultat :
+
+> cowork-api@0.1.0 test
+> jest --runInBand --runTestsByPath tests/bookings.test.ts
+
+Test Suites: 1 passed, 1 total
+Tests:       31 passed, 31 total
+Snapshots:   0 total
+Time:        2.808 s, estimated 8 s
+Ran all test suites within paths "tests/bookings.test.ts".

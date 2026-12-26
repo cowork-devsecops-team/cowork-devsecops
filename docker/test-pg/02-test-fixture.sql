@@ -3,23 +3,10 @@
 -- =============================================================================
 -- Runs inside the ephemeral cowork-test-pg container AFTER the official
 -- db/init/01-schema.sql (mounted as /docker-entrypoint-initdb.d/01-schema.sql,
--- this file as .../02-test-fixture.sql: scripts run in name order).
+-- db/init/02-roles.sh as .../02-roles.sh, and this file as
+-- .../03-test-fixture.sql: scripts run in name order).
 -- Never executed against the production or local development database.
 -- =============================================================================
-
--- Application role for tests only: same principle as db/init/02-roles.sh,
--- narrowed to the ephemeral test database. Password is a disposable fixture
--- bound to this container; never reuse it anywhere else.
-CREATE ROLE cowork_app LOGIN PASSWORD 'cowork_test_pwd'
-  NOSUPERUSER NOCREATEDB NOCREATEROLE;
-GRANT CONNECT ON DATABASE cowork_test TO cowork_app;
-GRANT USAGE ON SCHEMA public TO cowork_app;
-
--- Least privilege for the QR anti-replay repository:
--- INSERT (+ SELECT, required by INSERT ... RETURNING) on qr_scans only.
--- UPDATE and DELETE are intentionally NOT granted: the integration suite
--- asserts that cowork_app gets SQLSTATE 42501 for both.
-GRANT INSERT, SELECT ON qr_scans TO cowork_app;
 
 -- Seeded fixture required by the official schema constraints:
 -- bookings.user_id and bookings.space_id are NOT NULL foreign keys, so the
@@ -30,12 +17,32 @@ VALUES ('22222222-2222-4222-8222-222222222222',
         '$argon2id$integration-fixture-not-a-real-hash')
 ON CONFLICT (id) DO NOTHING;
 
+INSERT INTO users (id, email, password_hash)
+VALUES ('55555555-5555-4555-8555-555555555555',
+        'booking-owner@cowork.test',
+        '$argon2id$integration-fixture-not-a-real-hash'),
+       ('66666666-6666-4666-8666-666666666666',
+        'booking-other@cowork.test',
+        '$argon2id$integration-fixture-not-a-real-hash')
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO spaces (id, name, capacity, price_per_hour_cents)
 SELECT '33333333-3333-4333-8333-333333333333',
        'Integration QR room',
        1,
        100
 WHERE NOT EXISTS (SELECT 1 FROM spaces WHERE id = '33333333-3333-4333-8333-333333333333');
+
+INSERT INTO availabilities (space_id, starts_at, ends_at)
+SELECT '33333333-3333-4333-8333-333333333333',
+       TIMESTAMPTZ '2030-01-01 09:00:00+00',
+       TIMESTAMPTZ '2030-01-01 17:00:00+00'
+WHERE NOT EXISTS (
+  SELECT 1 FROM availabilities
+  WHERE space_id = '33333333-3333-4333-8333-333333333333'
+    AND starts_at = TIMESTAMPTZ '2030-01-01 09:00:00+00'
+    AND ends_at = TIMESTAMPTZ '2030-01-01 17:00:00+00'
+);
 
 -- Booking consumed by the QR integration suite: fixed UUID read by
 -- tests/integration/qr-scan-pg.test.ts (BOOKING_ID) and already present

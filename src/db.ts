@@ -47,7 +47,7 @@ function readCaPem(file: string): string {
 /**
  * Construit les options du Pool à partir de la configuration validée.
  * Retourne null quand aucune base n'est configurée : l'application utilise
- * alors InMemoryScanStore (comportement local inchangé).
+ * alors ses repositories en mémoire (comportement local inchangé).
  *
  * TLS : ssl n'est fourni que si databaseSsl est vrai, avec vérification
  * stricte du certificat serveur (rejectUnauthorized: true). Jamais de

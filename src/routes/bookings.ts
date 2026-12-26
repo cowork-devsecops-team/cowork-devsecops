@@ -78,7 +78,7 @@ export function createBookingsRouter(options: {
       endsAt: new Date(body.endsAt),
     });
     if (!booking) {
-      throw new AppError(409, "conflict", "Créneau déjà réservé");
+      throw new AppError(409, "conflict", "Créneau indisponible");
     }
     res.status(201).json(booking);
   });

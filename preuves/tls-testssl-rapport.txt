@@ -1,0 +1,120 @@
+
+#####################################################################
+  testssl.sh version 3.2.5 from https://testssl.sh/
+
+  This program is free software. Distribution and modification under
+  GPLv2 permitted. USAGE w/o ANY WARRANTY. USE IT AT YOUR OWN RISK!
+
+  Please file bugs @ https://testssl.sh/bugs/
+#####################################################################
+
+  Using OpenSSL 1.0.2-bad (Mar 28 2025)  [~179 ciphers]
+  on 2587fd2a069d:/home/testssl/bin/openssl.Linux.x86_64
+
+ Start 2026-12-24 16:53:08        -->> 172.21.0.4:8443 (localhost) <<--
+
+ A record via:           supplied IP "172.21.0.4"
+ rDNS (172.21.0.4):      cowork-tls-validation-nginx-1.cowork-tls-validation_default.
+ Service detected:       HTTP
+
+ Testing protocols via sockets except NPN+ALPN
+
+ SSLv2      not offered (OK)
+ SSLv3      not offered (OK)
+ TLS 1      not offered
+ TLS 1.1    not offered
+ TLS 1.2    offered (OK)
+ TLS 1.3    offered (OK): final
+ NPN/SPDY   not offered
+ ALPN/HTTP2 http/1.1 (offered)
+
+ Testing server defaults (Server Hello)
+
+ TLS extensions (standard)    "server name/#0" "max fragment length/#1"
+                              "supported_groups/#10" "EC point formats/#11"
+                              "application layer protocol negotiation/#16"
+                              "extended master secret/#23"
+                              "supported versions/#43" "key share/#51"
+                              "renegotiation info/#65281"
+ Session Ticket RFC 5077 hint no -- no lifetime advertised
+ SSL Session ID support       yes
+ Session Resumption           Tickets no, ID: no
+ TLS clock skew               Random values, no fingerprinting possible
+ Certificate Compression      none
+ Client Authentication        none
+ Signature Algorithm          SHA256 with RSA
+ Server key size              RSA 2048 bits (exponent is 65537)
+ Server key usage             --
+ Server extended key usage    --
+ Serial                       6D3C8C435AF0C07A70ED71A4D7A95D3AA8B93D42 (OK: length 20)
+ Fingerprints                 SHA1 F0A324D4B5CB3C88C7EA676FAEC620B5EA9CE9FD
+                              SHA256 9CDB2F263DEB870A128A9F94027FB3AC3C9493674F8FCE64D3FA49017C9E7F28
+ Common Name (CN)             localhost
+ subjectAltName (SAN)         localhost 127.0.0.1
+ Trust (hostname)             Ok via SAN and CN (same w/o SNI)
+ Chain of trust               NOT ok (self signed)
+ EV cert (experimental)       no
+ Certificate Validity (UTC)   364 >= 60 days (2026-12-24 16:24 --> 2027-12-24 16:24)
+ ETS/"eTLS", visibility info  not present
+ Certificate Revocation List  --
+ OCSP URI                     --
+                              NOT ok -- neither CRL nor OCSP URI provided
+ OCSP stapling                not offered
+ OCSP must staple extension   --
+ DNS CAA RR (experimental)    not offered
+ Certificate Transparency     --
+ Certificates provided        1
+ Issuer                       localhost (CoWork from MA)
+ Intermediate Bad OCSP (exp.) Ok
+
+
+ Testing HTTP header response @ "/health"
+
+ HTTP Status Code             200 OK
+ HTTP clock skew              0 sec from localtime
+ Strict Transport Security    365 days=31536000 s, just this domain
+ Public Key Pinning           --
+ Server banner                nginx
+ Application banner           --
+ Cookie(s)                    (none issued at "/health")
+ Security headers             X-Frame-Options: SAMEORIGIN
+                              X-Content-Type-Options: nosniff
+                              Content-Security-Policy: default-src
+                                'self';base-uri 'self';font-src 'self' https:
+                                data:;form-action 'self';frame-ancestors
+                                'self';img-src 'self' data:;object-src
+                                'none';script-src 'self';script-src-attr
+                                'none';style-src 'self' https:
+                                'unsafe-inline';upgrade-insecure-requests
+                              Cross-Origin-Opener-Policy: same-origin
+                              Cross-Origin-Resource-Policy: same-origin
+                              X-XSS-Protection: 0
+                              Referrer-Policy: no-referrer
+ Reverse Proxy banner         --
+
+
+ Testing vulnerabilities
+
+ Heartbleed (CVE-2014-0160)                not vulnerable (OK), no heartbeat extension
+ CCS (CVE-2014-0224)                       not vulnerable (OK)
+ Ticketbleed (CVE-2016-9244), experiment.  not vulnerable (OK), no session ticket extension
+ ROBOT                                     Server does not support any cipher suites that use RSA key transport
+ Secure Renegotiation (RFC 5746)           supported (OK)
+ Secure Client-Initiated Renegotiation     not vulnerable (OK)
+ CRIME, TLS (CVE-2012-4929)                not vulnerable (OK)
+ BREACH (CVE-2013-3587)                    no gzip/deflate/compress/br HTTP compression (OK)  - only supplied "/health" tested
+ POODLE, SSL (CVE-2014-3566)               not vulnerable (OK), no SSLv3 support
+ TLS_FALLBACK_SCSV (RFC 7507)              No fallback possible (OK), no protocol below TLS 1.2 offered
+ SWEET32 (CVE-2016-2183, CVE-2016-6329)    not vulnerable (OK)
+ FREAK (CVE-2015-0204)                     not vulnerable (OK)
+ DROWN (CVE-2016-0800, CVE-2016-0703)      not vulnerable on this host and port (OK)
+                                           make sure you don't use this certificate elsewhere with SSLv2 enabled services, see
+                                           https://search.censys.io/search?resource=hosts&virtual_hosts=INCLUDE&q=9CDB2F263DEB870A128A9F94027FB3AC3C9493674F8FCE64D3FA49017C9E7F28
+ LOGJAM (CVE-2015-4000), experimental      not vulnerable (OK): no DH EXPORT ciphers, no DH key detected with <= TLS 1.2
+ BEAST (CVE-2011-3389)                     not vulnerable (OK), no SSL3 or TLS1
+ LUCKY13 (CVE-2013-0169), experimental     not vulnerable (OK)
+ Winshock (CVE-2014-6321), experimental    not vulnerable (OK)
+ RC4 (CVE-2013-2566, CVE-2015-2808)        no RC4 ciphers detected (OK)
+
+
+ Done 2026-12-24 16:53:49 [  44s] -->> 172.21.0.4:8443 (localhost) <<--

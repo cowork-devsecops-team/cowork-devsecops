@@ -193,3 +193,7 @@ tempCodeRunnerFile.py
 *.tfvars
 *.tfvars.json
 crash.log
+# TLS certificates and private keys
+/infra/nginx/certs/
+*.key
+*.pem

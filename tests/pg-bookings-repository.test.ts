@@ -46,6 +46,7 @@ describe("PgBookingsRepository.create transaction cleanup", () => {
   it("libère normalement une transaction réussie", async () => {
     const client = clientFor([
       {},
+      {},
       availabilityResult,
       bookingResult,
       {},
@@ -57,7 +58,7 @@ describe("PgBookingsRepository.create transaction cleanup", () => {
       currency: "MAD",
       status: "pending",
     });
-    expect(client.query).toHaveBeenNthCalledWith(4, "COMMIT");
+    expect(client.query).toHaveBeenNthCalledWith(5, "COMMIT");
     expect(client.release).toHaveBeenCalledTimes(1);
     expect(client.release).toHaveBeenCalledWith();
   });
@@ -66,13 +67,14 @@ describe("PgBookingsRepository.create transaction cleanup", () => {
     const exclusionError = Object.assign(new Error("booking overlap"), { code: "23P01" });
     const client = clientFor([
       {},
+      {},
       availabilityResult,
       exclusionError,
       {},
     ]);
 
     await expect(repositoryFor(client).create(draft)).resolves.toBeUndefined();
-    expect(client.query).toHaveBeenNthCalledWith(4, "ROLLBACK");
+    expect(client.query).toHaveBeenNthCalledWith(5, "ROLLBACK");
     expect(client.release).toHaveBeenCalledTimes(1);
     expect(client.release).toHaveBeenCalledWith();
   });
@@ -81,6 +83,7 @@ describe("PgBookingsRepository.create transaction cleanup", () => {
     const originalError = Object.assign(new Error("booking insert failed"), { code: "23503" });
     const rollbackError = new Error("rollback connection failure");
     const client = clientFor([
+      {},
       {},
       availabilityResult,
       originalError,

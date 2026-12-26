@@ -1,5 +1,4 @@
 import type { RequestHandler } from "express";
-import request from "supertest";
 import { csrfPost } from "./helpers/csrf";
 import { createApp } from "../src/app";
 import { config } from "../src/config";

@@ -24,6 +24,7 @@ export const ENV_FILE = path.resolve(__dirname, "../../.cowork-test-pg.env");
 export const CONTAINER_FILE = path.resolve(__dirname, "../../.cowork-test-pg.container");
 
 function run(cmd: string, args: string[], env: NodeJS.ProcessEnv = process.env): string {
+  // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process -- infrastructure de test uniquement : cmd est toujours le littéral "docker" et les args sont construits en interne (chemins de fixtures, jamais de saisie utilisateur).
   const result = spawnSync(cmd, args, { encoding: "utf8", env });
   if (result.status !== 0) {
     throw new Error(

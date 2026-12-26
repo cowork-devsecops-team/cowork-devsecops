@@ -17,7 +17,7 @@ jobs:
     container:
       image: semgrep/semgrep
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Semgrep (regles Node et Express)
         run: semgrep scan --config p/nodejs --config p/expressjs --config p/security-audit --error --sarif --output semgrep.sarif .
       - uses: actions/upload-artifact@v7
@@ -39,7 +39,7 @@ jobs:
     name: sast-codeql
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript

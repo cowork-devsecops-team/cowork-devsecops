@@ -13,7 +13,7 @@ jobs:
   npm-audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -40,7 +40,7 @@ jobs:
   osv-scanner:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: OSV-Scanner rapport JSON
         uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
         continue-on-error: true
@@ -72,7 +72,7 @@ jobs:
   trivy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Trivy - vulnerabilites des dependances
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -112,7 +112,7 @@ jobs:
   sbom:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: SBOM CycloneDX (dependances)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
@@ -140,7 +140,7 @@ jobs:
     name: image-scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Construire l'image
         run: docker build -t cowork-api:${{ github.sha }} .
 

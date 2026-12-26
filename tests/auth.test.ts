@@ -7,13 +7,15 @@ import express from "express";
 import { createApp } from "../src/app";
 import { db } from "../src/db";
 import { config } from "../src/config";
-import { requireAuth, SESSION_COOKIE_NAME } from "../src/middleware/requireAuth";
+import { createRequireAuth, SESSION_COOKIE_NAME } from "../src/middleware/requireAuth";
+import { SqliteUsersRepository } from "../src/repositories/sqlite-users";
 import { CSRF_COOKIE_NAME, requireCsrf } from "../src/middleware/requireCsrf";
 import { requireRole } from "../src/middleware/requireRole";
 import { errorHandler } from "../src/middleware/errors";
 import { resetLoginRateLimitForTests } from "../src/middleware/loginRateLimit";
 
 const app = createApp();
+const testRequireAuth = createRequireAuth(new SqliteUsersRepository());
 
 // [TEST : signatures JWT] Centralise les tokens de test sans secret codé en dur.
 function createTestToken(
@@ -44,7 +46,7 @@ rbacApp.post("/admin", rateLimit({
   limit: config.authRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-}), requireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
+}), testRequireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
 rbacApp.use(errorHandler);
 
 // [TEST : route RBAC] Construit une requête mutante protégée avec cookie CSRF synchronisé.

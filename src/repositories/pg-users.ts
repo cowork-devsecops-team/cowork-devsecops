@@ -1,5 +1,12 @@
 import type { Pool } from "pg";
 import type { AuthRole } from "../middleware/requireAuth";
+import {
+  EmailExistsError,
+  type CreateUserInput,
+  type UsersRepository,
+} from "./users";
+
+export { EmailExistsError } from "./users";
 
 /**
  * Ligne `users` PostgreSQL telle que stockée par db/init/01-schema.sql.
@@ -32,14 +39,6 @@ interface UserRow {
 
 const USER_COLUMNS =
   "id, email, password_hash, role, failed_logins, locked_until, created_at";
-
-/** Erreur métier : l'email est déjà pris (violation d'unicité 23505). */
-export class EmailExistsError extends Error {
-  constructor() {
-    super(`Un compte existe déjà avec cet email`);
-    this.name = "EmailExistsError";
-  }
-}
 
 function hasPgCode(error: unknown, code: string): boolean {
   return typeof error === "object" && error !== null && "code" in error
@@ -76,7 +75,7 @@ function mapUser(row: UserRow): PgUser {
  * Le Pool est injecté (créé une fois dans server.ts) : ce repository ne
  * crée pas de connexion lui-même.
  */
-export class PgUsersRepository {
+export class PgUsersRepository implements UsersRepository {
   constructor(private readonly pool: Pool) {}
 
   /**
@@ -113,12 +112,10 @@ export class PgUsersRepository {
    * (bcrypt côté A) — jamais de clair ici. `role` est restreint par le CHECK
    * SQL à 'user' | 'manager'. Une violation d'unicité sur email lève
    * EmailExistsError (équivalent du 409 email_exists de la route register).
+   * `input.name` est accepté par le contrat mais ignoré : la table PG
+   * `users` ne possède pas de colonne `name` (écart en attente de Mohamed).
    */
-  async create(input: {
-    email: string;
-    passwordHash: string;
-    role: AuthRole;
-  }): Promise<PgUser> {
+  async create(input: CreateUserInput): Promise<PgUser> {
     try {
       const result = await this.pool.query<UserRow>(
         `INSERT INTO users (email, password_hash, role)

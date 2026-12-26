@@ -5,7 +5,7 @@ import helmet from "helmet";
 import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
 import type { Logger } from "pino";
 import { config } from "./config";
-import { authRouter } from "./routes/auth";
+import { createDefaultAuthRouter } from "./auth-default";
 import { healthRouter } from "./routes/health";
 import { createSpacesRouter } from "./routes/spaces";
 import { createBookingsRouter } from "./routes/bookings";
@@ -29,6 +29,8 @@ export interface AppDependencies {
   requireManager?: RequestHandler;
   qrVerifyRateLimit?: RateLimitRequestHandler;
   qrNowSeconds?: () => number;
+  /** Router /auth injecté (PostgreSQL en production). Absent : repli SQLite différé (tests/dev). */
+  authRouter?: RequestHandler;
   /** Logger pino injecté (tests, rôle D). Absent : logger par défaut du serveur. */
   logger?: Logger;
   rateLimitMax?: number;
@@ -84,7 +86,7 @@ export function createApp(deps: AppDependencies = {}) {
     rateLimit: deps.qrVerifyRateLimit,
     nowSeconds: deps.qrNowSeconds,
   }));
-  app.use("/auth", authRouter);
+  app.use("/auth", deps.authRouter ?? createDefaultAuthRouter());
 
   app.use(notFound);
   app.use(errorHandler);

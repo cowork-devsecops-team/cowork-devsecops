@@ -1,0 +1,585 @@
+rules:
+  # [SÉCURITÉ : JWT exclusivement en cookie HttpOnly]
+  # [REMÉDIATION - ÉTAPE 3] Ne jamais sérialiser token/accessToken; définir les cookies de session côté serveur.
+  - id: cowork.step3.jwt-returned-in-auth-json
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Le JSON d'une route auth contient token/accessToken. Retournez seulement l'utilisateur public;
+      gardez le JWT dans cowork_session avec HttpOnly et Secure.
+    patterns:
+      - pattern-either:
+          - pattern: |-
+              $RES.json({ ..., token: $TOKEN, ... })
+          - pattern: |-
+              $RES.json({ ..., accessToken: $TOKEN, ... })
+          - pattern: |-
+              $RES.status(...).json({ ..., token: $TOKEN, ... })
+          - pattern: |-
+              $RES.status(...).json({ ..., accessToken: $TOKEN, ... })
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-922
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : stockage de session hors Web Storage]
+  # [REMÉDIATION - ÉTAPE 3] Conserver les jetons d'auth uniquement dans des cookies protégés.
+  - id: cowork.step3-web-storage-session-token
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      localStorage/sessionStorage est utilisé côté front. Ne stockez jamais un JWT ou une session
+      dans Web Storage; utilisez les cookies Secure et HttpOnly avec credentials: include.
+    pattern-either:
+      - pattern: localStorage.$METHOD(...)
+      - pattern: sessionStorage.$METHOD(...)
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-922
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : cookie de session HttpOnly]
+  # [REMÉDIATION - ÉTAPE 3] Imposer httpOnly: true à cowork_session.
+  - id: cowork.step3-session-cookie-httpOnly
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      cowork_session n'impose pas httpOnly: true. Ajoutez cette option pour empêcher JavaScript
+      de lire le JWT de session.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: res.cookie("cowork_session", $VALUE, $OPTIONS)
+              - metavariable-pattern:
+                  metavariable: $OPTIONS
+                  patterns:
+                    - pattern: '{ ... }'
+                    - pattern-not: |-
+                        { ..., httpOnly: true, ... }
+          - patterns:
+              - pattern: const SESSION_COOKIE_OPTIONS = { ... }
+              - pattern-not: |-
+                  const SESSION_COOKIE_OPTIONS = { ..., httpOnly: true, ... }
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-1004
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : cookie de session Secure]
+  # [REMÉDIATION - ÉTAPE 3] Imposer secure: true à cowork_session, y compris hors proxy.
+  - id: cowork.step3-session-cookie-secure
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      cowork_session n'impose pas secure: true. Exigez Secure pour éviter l'envoi du cookie en
+      HTTP non chiffré; ne désactivez pas cet attribut en développement.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: res.cookie("cowork_session", $VALUE, $OPTIONS)
+              - metavariable-pattern:
+                  metavariable: $OPTIONS
+                  patterns:
+                    - pattern: '{ ... }'
+                    - pattern-not: |-
+                        { ..., secure: true, ... }
+          - patterns:
+              - pattern: const SESSION_COOKIE_OPTIONS = { ... }
+              - pattern-not: |-
+                  const SESSION_COOKIE_OPTIONS = { ..., secure: true, ... }
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-614
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : politique SameSite stricte de session]
+  # [REMÉDIATION - ÉTAPE 3] Imposer sameSite: "strict" à cowork_session.
+  - id: cowork.step3-session-cookie-samesite
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      cowork_session n'impose pas sameSite: "strict". Utilisez la politique stricte pour limiter
+      les envois de session cross-site.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: res.cookie("cowork_session", $VALUE, $OPTIONS)
+              - metavariable-pattern:
+                  metavariable: $OPTIONS
+                  patterns:
+                    - pattern: '{ ... }'
+                    - pattern-not: |-
+                        { ..., sameSite: "strict", ... }
+          - patterns:
+              - pattern: const SESSION_COOKIE_OPTIONS = { ... }
+              - pattern-not: |-
+                  const SESSION_COOKIE_OPTIONS = { ..., sameSite: "strict", ... }
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-1275
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : portée de cookie de session limitée]
+  # [REMÉDIATION - ÉTAPE 3] Fixer path: "/" afin que clearCookie et le cookie d'origine partagent la portée.
+  - id: cowork.step3-session-cookie-path
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      cowork_session ne fixe pas path: "/". Ajoutez cette portée et reprenez-la lors de clearCookie.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: res.cookie("cowork_session", $VALUE, $OPTIONS)
+              - metavariable-pattern:
+                  metavariable: $OPTIONS
+                  patterns:
+                    - pattern: '{ ... }'
+                    - pattern-not: |-
+                        { ..., path: "/", ... }
+          - patterns:
+              - pattern: const SESSION_COOKIE_OPTIONS = { ... }
+              - pattern-not: |-
+                  const SESSION_COOKIE_OPTIONS = { ..., path: "/", ... }
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-1275
+      confidence: HIGH
+      impact: MEDIUM
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : cookie CSRF sécurisé sans HttpOnly]
+  # [REMÉDIATION - ÉTAPE 3] Garder httpOnly: false pour le cookie CSRF, mais imposer Secure.
+  - id: cowork.step3-csrf-cookie-secure
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      cowork_csrf n'impose pas secure: true. Ajoutez Secure tout en conservant httpOnly: false
+      afin que le front puisse lire le nonce CSRF.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: res.cookie("cowork_csrf", $VALUE, $OPTIONS)
+              - metavariable-pattern:
+                  metavariable: $OPTIONS
+                  patterns:
+                    - pattern: '{ ... }'
+                    - pattern-not: |-
+                        { ..., secure: true, ... }
+          - patterns:
+              - pattern: const CSRF_COOKIE_OPTIONS = { ... }
+              - pattern-not: |-
+                  const CSRF_COOKIE_OPTIONS = { ..., secure: true, ... }
+    metadata:
+      stage: 3
+      category: csrf
+      owasp: A01:2021
+      cwe: CWE-614
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : cookie CSRF SameSite strict]
+  # [REMÉDIATION - ÉTAPE 3] Imposer sameSite: "strict" au cookie cowork_csrf.
+  - id: cowork.step3-csrf-cookie-samesite
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      cowork_csrf n'impose pas sameSite: "strict". Gardez la politique stricte du jeton double-submit.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: res.cookie("cowork_csrf", $VALUE, $OPTIONS)
+              - metavariable-pattern:
+                  metavariable: $OPTIONS
+                  patterns:
+                    - pattern: '{ ... }'
+                    - pattern-not: |-
+                        { ..., sameSite: "strict", ... }
+          - patterns:
+              - pattern: const CSRF_COOKIE_OPTIONS = { ... }
+              - pattern-not: |-
+                  const CSRF_COOKIE_OPTIONS = { ..., sameSite: "strict", ... }
+    metadata:
+      stage: 3
+      category: csrf
+      owasp: A01:2021
+      cwe: CWE-1275
+      confidence: HIGH
+      impact: MEDIUM
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : portée du cookie CSRF]
+  # [REMÉDIATION - ÉTAPE 3] Fixer path: "/" au cookie cowork_csrf.
+  - id: cowork.step3-csrf-cookie-path
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      cowork_csrf ne fixe pas path: "/". Ajoutez cette portée afin que le cookie soit envoyé aux routes auth.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: res.cookie("cowork_csrf", $VALUE, $OPTIONS)
+              - metavariable-pattern:
+                  metavariable: $OPTIONS
+                  patterns:
+                    - pattern: '{ ... }'
+                    - pattern-not: |-
+                        { ..., path: "/", ... }
+          - patterns:
+              - pattern: const CSRF_COOKIE_OPTIONS = { ... }
+              - pattern-not: |-
+                  const CSRF_COOKIE_OPTIONS = { ..., path: "/", ... }
+    metadata:
+      stage: 3
+      category: csrf
+      owasp: A01:2021
+      cwe: CWE-1275
+      confidence: HIGH
+      impact: MEDIUM
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : aucun cookie explicitement affaibli]
+  # [REMÉDIATION - ÉTAPE 3] Ne jamais définir secure: false ni sameSite: "none" sur un cookie d'auth.
+  - id: cowork.step3-insecure-cookie-option
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      res.cookie définit secure: false ou sameSite: "none". Conservez secure: true et SameSite=Strict
+      pour les cookies de session et CSRF.
+    pattern-either:
+      - pattern: |-
+          res.cookie($NAME, $VALUE, { ..., secure: false, ... })
+      - pattern: |-
+          res.cookie($NAME, $VALUE, { ..., sameSite: "none", ... })
+      - pattern: |-
+          res.cookie($NAME, $VALUE, { ..., sameSite: 'none', ... })
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-614
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : attributs de clearCookie cohérents avec Express 5]
+  # [REMÉDIATION - ÉTAPE 3] Passer path, secure, sameSite et, pour la session, httpOnly aux suppressions.
+  - id: cowork.step3-clear-session-cookie-scope
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      clearCookie cowork_session n'a pas tous les attributs de portée attendus. Passez path: "/",
+      secure: true, sameSite: "strict" et httpOnly: true comme lors de la création.
+    patterns:
+      - pattern: $RES.clearCookie("cowork_session", $OPTIONS)
+      - metavariable-pattern:
+          metavariable: $OPTIONS
+          patterns:
+            - pattern: '{ ... }'
+            - pattern-not: |-
+                { ..., path: "/", secure: true, sameSite: "strict", httpOnly: true, ... }
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-1275
+      confidence: HIGH
+      impact: MEDIUM
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : portée de clearCookie CSRF cohérente]
+  # [REMÉDIATION - ÉTAPE 3] Reprendre path, secure et sameSite lors de la suppression de cowork_csrf.
+  - id: cowork.step3-clear-csrf-cookie-scope
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      clearCookie cowork_csrf n'a pas tous les attributs de portée attendus. Passez path: "/",
+      secure: true et sameSite: "strict" comme lors de la création.
+    patterns:
+      - pattern: $RES.clearCookie("cowork_csrf", $OPTIONS)
+      - metavariable-pattern:
+          metavariable: $OPTIONS
+          patterns:
+            - pattern: '{ ... }'
+            - pattern-not: |-
+                { ..., path: "/", secure: true, sameSite: "strict", ... }
+    metadata:
+      stage: 3
+      category: csrf
+      owasp: A01:2021
+      cwe: CWE-1275
+      confidence: HIGH
+      impact: MEDIUM
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : comparaison CSRF à temps constant]
+  # [REMÉDIATION - ÉTAPE 3] Comparer les buffers avec crypto.timingSafeEqual après contrôle de longueur.
+  - id: cowork.step3-csrf-nonconstant-comparison
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Une valeur contenant csrf est comparée avec === ou !==. Utilisez crypto.timingSafeEqual
+      après avoir vérifié que les deux buffers ont la même longueur.
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: $LEFT === $RIGHT
+              - metavariable-regex:
+                  metavariable: $LEFT
+                  regex: '(?i).*csrf.*'
+          - patterns:
+              - pattern: $LEFT !== $RIGHT
+              - metavariable-regex:
+                  metavariable: $LEFT
+                  regex: '(?i).*csrf.*'
+          - patterns:
+              - pattern: $LEFT === $RIGHT
+              - metavariable-regex:
+                  metavariable: $RIGHT
+                  regex: '(?i).*csrf.*'
+          - patterns:
+              - pattern: $LEFT !== $RIGHT
+              - metavariable-regex:
+                  metavariable: $RIGHT
+                  regex: '(?i).*csrf.*'
+    metadata:
+      stage: 3
+      category: csrf
+      owasp: A02:2021
+      cwe: CWE-208
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : en-tête CSRF sur les mutations navigateur]
+  # [REMÉDIATION - ÉTAPE 3] Envoyer X-CSRF-Token dans tout POST /auth/logout.
+  - id: cowork.step3-logout-fetch-without-csrf-header
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Le fetch POST vers /auth/logout n'envoie pas X-CSRF-Token. Fournissez le jeton lu depuis
+      cowork_csrf et gardez credentials: 'include'.
+    patterns:
+      - pattern: |-
+          fetch($URL, { ..., method: "POST", ... })
+      - metavariable-regex:
+          metavariable: $URL
+          regex: '(?i).*auth/logout.*'
+      - pattern-not: |-
+          fetch($URL, { ..., credentials: "include", ..., headers: { ..., "X-CSRF-Token": $TOKEN, ... }, ... })
+      - pattern-not: |-
+          fetch($URL, { ..., credentials: 'include', ..., headers: { ..., "X-CSRF-Token": $TOKEN, ... }, ... })
+      - pattern-not: |-
+          fetch($URL, { ..., headers: { ..., "X-CSRF-Token": $TOKEN, ... }, ..., credentials: "include", ... })
+      - pattern-not: |-
+          fetch($URL, { ..., headers: { ..., "X-CSRF-Token": $TOKEN, ... }, ..., credentials: 'include', ... })
+    metadata:
+      stage: 3
+      category: csrf
+      owasp: A01:2021
+      cwe: CWE-352
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : origine CORS explicite]
+  # [REMÉDIATION - ÉTAPE 3] N'autoriser que les origines configurées, jamais le wildcard.
+  - id: cowork.step3-cors-wildcard-origin
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      CORS autorise origin: "*". Utilisez une liste d'origines explicites; le wildcard est incompatible
+      avec des cookies credentials.
+    pattern: |-
+      cors({ ..., origin: "*", ... })
+    metadata:
+      stage: 3
+      category: cors
+      owasp: A05:2021
+      cwe: CWE-942
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : CORS credentials sans réflexion d'origine]
+  # [REMÉDIATION - ÉTAPE 3] Remplacer origin: true par config.corsOrigins explicite.
+  - id: cowork.step3-cors-reflected-origin-with-credentials
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      CORS réfléchit toutes les origines avec credentials: true. Utilisez une liste exacte d'origines
+      autorisées (config.corsOrigins).
+    pattern: |-
+      cors({ ..., origin: true, ..., credentials: true, ... })
+    metadata:
+      stage: 3
+      category: cors
+      owasp: A05:2021
+      cwe: CWE-942
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : en-tête CORS non wildcard]
+  # [REMÉDIATION - ÉTAPE 3] Ne jamais répondre Access-Control-Allow-Origin: *.
+  - id: cowork.step3-cors-allow-origin-wildcard-header
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Access-Control-Allow-Origin est défini sur *. Renvoyez une origine vérifiée depuis une liste explicite.
+    pattern-either:
+      - pattern: $RES.setHeader("Access-Control-Allow-Origin", "*")
+      - pattern: $RES.header("Access-Control-Allow-Origin", "*")
+    metadata:
+      stage: 3
+      category: cors
+      owasp: A05:2021
+      cwe: CWE-942
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : pas de HTML contrôlé dans React]
+  # [REMÉDIATION - ÉTAPE 3] Rendre les valeurs par JSX normal, qui échappe les balises par défaut.
+  - id: cowork.step3.react-dangerous-html
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      dangerouslySetInnerHTML permet l'injection HTML/XSS. Utilisez le rendu JSX normal ou assainissez
+      strictement le contenu avec une bibliothèque dédiée si le HTML est requis.
+    pattern-regex: '\bdangerouslySetInnerHTML\s*='
+    metadata:
+      stage: 3
+      category: xss
+      owasp: A03:2021
+      cwe: CWE-79
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : sinks DOM dangereux interdits]
+  # [REMÉDIATION - ÉTAPE 3] Utiliser textContent et des API DOM typées plutôt que des sinks HTML/dynamiques.
+  - id: cowork.step3-react-dangerous-dom-sink
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Sink DOM dangereux détecté (HTML brut, document.write, eval ou Function). Préférez textContent,
+      un rendu JSX échappé et évitez l'exécution de code dynamique.
+    pattern-either:
+      - pattern: $ELEMENT.innerHTML = $VALUE
+      - pattern: $ELEMENT.outerHTML = $VALUE
+      - pattern: $ELEMENT.insertAdjacentHTML(...)
+      - pattern: document.write(...)
+      - pattern: eval(...)
+      - pattern: new Function(...)
+    metadata:
+      stage: 3
+      category: xss
+      owasp: A03:2021
+      cwe: CWE-79
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : URL active sans protocole javascript]
+  # [REMÉDIATION - ÉTAPE 3] Valider les URL et refuser le schéma javascript:.
+  - id: cowork.step3.javascript-href
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      href contient un schéma javascript:. Utilisez une URL sûre validée et refusez les protocoles actifs.
+    pattern-regex: '(?i)href\s*=\s*["'']\s*javascript:'
+    metadata:
+      stage: 3
+      category: xss
+      owasp: A03:2021
+      cwe: CWE-79
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : sources non fiables éloignées des sinks DOM]
+  # [REMÉDIATION - ÉTAPE 3] Échapper les données d'API/URL et ne jamais les affecter à HTML brut ou à une navigation active.
+  - id: cowork.step3-tainted-api-or-url-to-dom
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Une donnée d'API ou d'URL atteint un sink DOM dangereux ou window.location.href. Échappez-la,
+      validez la destination et utilisez le rendu JSX normal.
+    pattern-sources:
+      - pattern-either:
+          - pattern: await $RESPONSE.json()
+          - pattern: $RESPONSE.json()
+          - pattern: new URLSearchParams(...).get(...)
+          - pattern: location.search
+          - pattern: location.hash
+          - pattern: window.location.search
+          - pattern: window.location.hash
+    pattern-sinks:
+      - pattern-either:
+          - pattern: |-
+              dangerouslySetInnerHTML: { __html: $DATA }
+          - pattern: $ELEMENT.innerHTML = $DATA
+          - pattern: $ELEMENT.outerHTML = $DATA
+          - pattern: document.write($DATA)
+          - pattern: window.location.href = $DATA
+          - pattern: location.href = $DATA
+    metadata:
+      stage: 3
+      category: xss
+      owasp: A03:2021
+      cwe: CWE-79
+      confidence: MEDIUM
+      impact: HIGH
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : cookies inclus dans les appels d'auth]
+  # [REMÉDIATION - ÉTAPE 3] Ajouter credentials: 'include' aux appels front vers /auth.
+  - id: cowork.step3-auth-fetch-without-credentials
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Un fetch front vers une route auth n'inclut pas credentials: 'include'. Ajoutez cette option
+      pour envoyer et recevoir les cookies de session/CSRF.
+    patterns:
+      - pattern-either:
+          - pattern: fetch($URL, { ... })
+          - pattern: fetch($URL)
+      - metavariable-regex:
+          metavariable: $URL
+          regex: '(?i).*auth/(?!logout).*'
+      - pattern-not: |-
+          fetch($URL, { ..., credentials: "include", ... })
+      - pattern-not: |-
+          fetch($URL, { ..., credentials: 'include', ... })
+    metadata:
+      stage: 3
+      category: session-management
+      owasp: A07:2021
+      cwe: CWE-1275
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM

@@ -3,7 +3,8 @@ import tseslint from "typescript-eslint";
 import security from "eslint-plugin-security";
 
 export default [
-  { ignores: ["dist/**", "node_modules/**", "coverage/**"] },
+  // [FIX : lint sous-projet web] web/ possède sa propre config ESLint et ses dépendances ; on l'exclut ici pour éviter le chargement de plugins absents de node_modules racine.
+  { ignores: ["dist/**", "node_modules/**", "coverage/**", "web/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   security.configs.recommended,

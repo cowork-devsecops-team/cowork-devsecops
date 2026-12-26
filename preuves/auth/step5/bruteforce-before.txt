@@ -1,0 +1,31 @@
+Simulation AVANT — POST local uniquement, compte de test inconnu; mots de passe omis.
+Début UTC: 2026-12-24T20:27:35.364Z
+Tentatives: 25; durée: 4546 ms; débit: 5.50 req/s
+Codes HTTP: {"401":25}
+Retry-After: 0/25; RateLimit: 0/25
+No | Horodatage UTC | HTTP | ms | Retry-After | RateLimit | code/message
+01 | 2026-12-24T20:27:35.364Z | 401 | 480 | - | - | invalid_credentials / Identifiants invalides
+02 | 2026-12-24T20:27:35.847Z | 401 | 201 | - | - | invalid_credentials / Identifiants invalides
+03 | 2026-12-24T20:27:36.048Z | 401 | 176 | - | - | invalid_credentials / Identifiants invalides
+04 | 2026-12-24T20:27:36.224Z | 401 | 189 | - | - | invalid_credentials / Identifiants invalides
+05 | 2026-12-24T20:27:36.413Z | 401 | 201 | - | - | invalid_credentials / Identifiants invalides
+06 | 2026-12-24T20:27:36.614Z | 401 | 228 | - | - | invalid_credentials / Identifiants invalides
+07 | 2026-12-24T20:27:36.842Z | 401 | 192 | - | - | invalid_credentials / Identifiants invalides
+08 | 2026-12-24T20:27:37.034Z | 401 | 193 | - | - | invalid_credentials / Identifiants invalides
+09 | 2026-12-24T20:27:37.227Z | 401 | 166 | - | - | invalid_credentials / Identifiants invalides
+10 | 2026-12-24T20:27:37.393Z | 401 | 193 | - | - | invalid_credentials / Identifiants invalides
+11 | 2026-12-24T20:27:37.586Z | 401 | 195 | - | - | invalid_credentials / Identifiants invalides
+12 | 2026-12-24T20:27:37.781Z | 401 | 162 | - | - | invalid_credentials / Identifiants invalides
+13 | 2026-12-24T20:27:37.942Z | 401 | 144 | - | - | invalid_credentials / Identifiants invalides
+14 | 2026-12-24T20:27:38.087Z | 401 | 154 | - | - | invalid_credentials / Identifiants invalides
+15 | 2026-12-24T20:27:38.240Z | 401 | 172 | - | - | invalid_credentials / Identifiants invalides
+16 | 2026-12-24T20:27:38.413Z | 401 | 166 | - | - | invalid_credentials / Identifiants invalides
+17 | 2026-12-24T20:27:38.579Z | 401 | 145 | - | - | invalid_credentials / Identifiants invalides
+18 | 2026-12-24T20:27:38.724Z | 401 | 154 | - | - | invalid_credentials / Identifiants invalides
+19 | 2026-12-24T20:27:38.878Z | 401 | 144 | - | - | invalid_credentials / Identifiants invalides
+20 | 2026-12-24T20:27:39.023Z | 401 | 142 | - | - | invalid_credentials / Identifiants invalides
+21 | 2026-12-24T20:27:39.165Z | 401 | 155 | - | - | invalid_credentials / Identifiants invalides
+22 | 2026-12-24T20:27:39.320Z | 401 | 155 | - | - | invalid_credentials / Identifiants invalides
+23 | 2026-12-24T20:27:39.475Z | 401 | 137 | - | - | invalid_credentials / Identifiants invalides
+24 | 2026-12-24T20:27:39.612Z | 401 | 145 | - | - | invalid_credentials / Identifiants invalides
+25 | 2026-12-24T20:27:39.758Z | 401 | 152 | - | - | invalid_credentials / Identifiants invalides

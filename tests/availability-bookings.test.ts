@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import request from "supertest";
 import { createApp } from "../src/app";
 import { InMemoryBookingsRepository } from "../src/repositories/bookings";
+import { csrfPost } from "./helpers/csrf";
 
 const spaceId = "11111111-1111-4111-8111-111111111111";
 const unknownId = "33333333-3333-4333-8333-333333333333";
@@ -22,17 +23,18 @@ describe("disponibilités et réservations", () => {
       return response.body.find((item: { startsAt: string }) => item.startsAt === slot.startsAt);
     };
     expect(await availability()).toMatchObject({ available: true });
-    const created = await request(app).post("/bookings").send(slot).expect(201);
+    // [TEST : CSRF] csrfPost ajoute le cookie et l'en-tête CSRF requis par csrfOnMutations global.
+    const created = await csrfPost(app, "/bookings").send(slot).expect(201);
     expect(await availability()).toMatchObject({ available: false });
-    await request(app).post("/bookings").send(slot).expect(409);
+    await csrfPost(app, "/bookings").send(slot).expect(409);
     await bookings.cancel(created.body.id);
     expect(await availability()).toMatchObject({ available: true });
-    await request(app).post("/bookings").send(slot).expect(201);
+    await csrfPost(app, "/bookings").send(slot).expect(201);
   });
 
   it("isole les dates et les espaces", async () => {
     const app = createApp({ requireAuth: testIdentity });
-    await request(app).post("/bookings").send(slot).expect(201);
+    await csrfPost(app, "/bookings").send(slot).expect(201);
     const tomorrow = await request(app).get(`/spaces/${spaceId}/availability`).query({ date: "2026-12-16" }).expect(200);
     expect(tomorrow.body.every((item: { available: boolean }) => item.available)).toBe(true);
     const other = await request(app).get("/spaces/22222222-2222-4222-8222-222222222222/availability").query({ date }).expect(200);
@@ -48,7 +50,7 @@ describe("disponibilités et réservations", () => {
 
   it("refuse une réservation hors des horaires proposés", async () => {
     const app = createApp({ requireAuth: testIdentity });
-    await request(app).post("/bookings").send({
+    await csrfPost(app, "/bookings").send({
       ...slot, startsAt: "2026-12-15T17:00:00Z", endsAt: "2026-12-15T18:00:00Z",
     }).expect(400);
   });

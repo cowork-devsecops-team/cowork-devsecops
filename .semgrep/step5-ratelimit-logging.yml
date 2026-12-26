@@ -1,0 +1,50 @@
+rules:
+  # [SÉCURITÉ : audit sans secrets] Interdit les champs de requête sensibles dans les logs.
+  - id: cowork.step5-sensitive-auth-data-in-logs
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Ne journalisez pas le body, mot de passe, cookie ou Authorization d'une requête.
+    pattern-either:
+      - pattern: logger.$METHOD(..., $REQ.body, ...)
+      - pattern: req.log.$METHOD(..., $REQ.body, ...)
+      - pattern: console.$METHOD(..., $REQ.body, ...)
+      - pattern: >-
+          logger.$METHOD(..., { ..., password: $VALUE, ... }, ...)
+      - pattern: >-
+          logger.$METHOD(..., { ..., authorization: $VALUE, ... }, ...)
+      - pattern: >-
+          logger.$METHOD(..., { ..., cookie: $VALUE, ... }, ...)
+      - pattern: logger.$METHOD(..., $REQ.headers.authorization, ...)
+      - pattern: logger.$METHOD(..., $REQ.headers.cookie, ...)
+    metadata:
+      stage: 5
+      owasp: A09:2021
+      cwe: CWE-532
+
+  # [SÉCURITÉ : proxy explicite] Refuse la confiance aveugle aux en-têtes X-Forwarded-For.
+  - id: cowork.step5-trust-proxy-true
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Ne définissez pas trust proxy à true; configurez une valeur false ou un proxy précis.
+    pattern: $APP.set("trust proxy", true)
+    metadata:
+      stage: 5
+      owasp: A05:2021
+      cwe: CWE-346
+
+  # [SÉCURITÉ : adresse IP fiable] N'utilisez pas directement X-Forwarded-For comme clé.
+  - id: cowork.step5-forwarded-for-as-rate-key
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: La clé de rate-limit doit utiliser req.ip après configuration du proxy de confiance.
+    pattern-either:
+      - pattern: >-
+          $LIMITER({ ..., keyGenerator: ($REQ, ...) => $REQ.headers["x-forwarded-for"], ... })
+      - pattern: >-
+          $LIMITER({ ..., keyGenerator: ($REQ, ...) => $REQ.get("x-forwarded-for"), ... })
+      - pattern: >-
+          $MAP.set($REQ.headers["x-forwarded-for"], ...)
+    metadata:
+      stage: 5
+      owasp: A07:2021
+      cwe: CWE-348

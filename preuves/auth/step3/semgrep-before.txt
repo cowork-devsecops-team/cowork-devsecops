@@ -1,0 +1,36 @@
+Unable to find image 'semgrep/semgrep:latest' locally
+latest: Pulling from semgrep/semgrep
+1b05cc29c416: Pulling fs layer
+562c72541985: Pulling fs layer
+2a21653f5bd9: Pulling fs layer
+9bffb95a8db8: Pulling fs layer
+060df5c122f4: Pulling fs layer
+484bcaab2e8a: Pulling fs layer
+de0248a0ef2e: Pulling fs layer
+60c394cc4984: Pulling fs layer
+6e47045701d8: Pulling fs layer
+Digest: sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
+Status: Downloaded newer image for semgrep/semgrep:latest
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 1 file tracked by git with 4 Code rules:
+  Scanning 1 file with 4 ts rules.
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 0 (0 blocking)
+ • Rules run: 4
+ • Targets scanned: 1
+ • Parsed lines: ~100.0%
+ • No ignore information available
+Ran 4 rules on 1 file: 0 findings.
+(need more rules? `semgrep login` for additional free Semgrep Registry rules)
+
+If Semgrep missed a finding, please send us feedback to let us know!
+See https://semgrep.dev/docs/reporting-false-negatives/

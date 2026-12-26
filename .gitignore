@@ -146,6 +146,8 @@ yarn-error.log*
 pnpm-debug.log*
 # Logs
 *.log
+*.sqlite*
+
 # Private keys and certificates
 *.pem
 *.key

@@ -5,6 +5,7 @@ import request from "supertest";
 import { createApp } from "../src/app";
 import { db } from "../src/db";
 import { AppError } from "../src/middleware/errors";
+import { SESSION_COOKIE_NAME } from "../src/middleware/requireAuth";
 import { CSRF_COOKIE_NAME } from "../src/middleware/requireCsrf";
 import { SqliteBookingsRepository } from "../src/repositories/bookings";
 import { SqlitePaymentsRepository } from "../src/repositories/payments";
@@ -92,11 +93,14 @@ function createPaymentRequest(
   const req = request(app).post(`/bookings/${bookingId}/payment`)
     .set("Idempotency-Key", key);
   if (userId) req.set("X-Test-User", userId);
+  const cookies: string[] = [];
+  if (userId) cookies.push(`${SESSION_COOKIE_NAME}=test-session`);
   if (csrf) {
     const csrfToken = randomBytes(32).toString("hex");
-    req.set("Cookie", `${CSRF_COOKIE_NAME}=${csrfToken}`)
-      .set("X-CSRF-Token", csrfToken);
+    cookies.push(`${CSRF_COOKIE_NAME}=${csrfToken}`);
+    req.set("X-CSRF-Token", csrfToken);
   }
+  if (cookies.length > 0) req.set("Cookie", cookies.join("; "));
   return req;
 }
 

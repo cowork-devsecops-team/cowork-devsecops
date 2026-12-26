@@ -75,10 +75,13 @@ export function createApp(deps: AppDependencies = {}) {
   app.use(express.json({ limit: "100kb" }));
   app.use(cookieParser());
 
-  // [SÉCURITÉ : ordre auth/CSRF] Le routeur paiement vérifie la session puis le CSRF;
-  // cela conserve 401 sans session et 403 avec session mais sans jeton CSRF.
+  // [SÉCURITÉ : CSRF global] Toutes les mutations passent ce middleware avant les routes.
+  // Une mutation de paiement sans session continue vers requireAuth, qui répond 401.
+  app.use(requireCsrf);
+
   const generalLimit = deps.rateLimitMax ?? config.rateLimitMax;
   app.use(rateLimit({ windowMs: 60_000, limit: generalLimit, standardHeaders: true, legacyHeaders: false }));
+
   app.use("/bookings", createBookingPaymentsRouter({
     bookings,
     payments,
@@ -87,12 +90,6 @@ export function createApp(deps: AppDependencies = {}) {
     requireCsrf,
     returnUrl: deps.paymentReturnUrl ?? config.paymentsReturnUrl,
   }));
-
-  // [SÉCURITÉ : CSRF global] requireCsrf est appliqué directement ici pour que CodeQL trace
-  // la protection depuis cookieParser() vers tous les handlers. Les méthodes GET/HEAD/OPTIONS
-  // sont exemptées à l'intérieur de requireCsrf ; toutes les mutations passent la validation
-  // cookie/en-tête avant d'atteindre n'importe quel router.
-  app.use(requireCsrf);
 
   // [FIX : routes existantes] Monte santé, espaces, réservations, métriques et authentification.
   app.use("/health", healthRouter);

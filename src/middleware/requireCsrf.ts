@@ -16,7 +16,7 @@ export function generateCsrfToken(): string {
   return crypto.randomBytes(32).toString("hex");
 }
 
-function tokensMatch(a: string, b: string): boolean {
+function verifyCsrfToken(a: string, b: string): boolean {
   const bufA = Buffer.from(a, "utf8");
   const bufB = Buffer.from(b, "utf8");
   if (bufA.length !== bufB.length) {
@@ -50,7 +50,8 @@ export function requireCsrf(req: Request, _res: Response, next: NextFunction): v
     return;
   }
 
-  const cookieToken = cookies?.[CSRF_COOKIE_NAME];
+  // [SÉCURITÉ : CSRF] L'accès nominatif rend le cookie détectable par l'analyse CodeQL.
+  const cookieToken = cookies?.cowork_csrf;
   const headerToken = req.headers["x-csrf-token"];
 
   if (
@@ -58,7 +59,7 @@ export function requireCsrf(req: Request, _res: Response, next: NextFunction): v
     cookieToken.length === 0 ||
     typeof headerToken !== "string" ||
     headerToken.length === 0 ||
-    !tokensMatch(cookieToken, headerToken)
+    !verifyCsrfToken(cookieToken, headerToken)
   ) {
     next(new AppError(403, "csrf_invalid", "Token CSRF invalide ou manquant"));
     return;

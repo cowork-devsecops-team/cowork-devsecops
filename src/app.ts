@@ -73,8 +73,6 @@ export function createApp(deps: AppDependencies = {}) {
   );
 
   app.use(express.json({ limit: "100kb" }));
-  // lgtm[js/missing-token-validation] - Faux positif vérifié : cookieParser est suivi
-  // globalement par requireCsrf, qui exige le couple cookie/en-tête sur toutes les mutations.
   app.use(cookieParser());
 
   // [SÉCURITÉ : CSRF global] Toutes les mutations passent ce middleware avant les routes.

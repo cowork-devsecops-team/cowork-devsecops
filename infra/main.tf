@@ -27,6 +27,10 @@ variable "region" {
 
 # Cle KMS du projet : secrets, depot d'images (rotation annuelle automatique)
 resource "aws_kms_key" "cowork" {
+  lifecycle {
+    prevent_destroy = true
+  }
+
   description             = "Cle CoWork : secrets et depot d'images"
   enable_key_rotation     = true
   deletion_window_in_days = 7

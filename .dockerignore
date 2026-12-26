@@ -1,10 +1,34 @@
+# Dependencies and build output
 node_modules
 dist
+coverage
+
+# Secrets and local configuration
 .env
+.env.*
+**/.env
+**/.env.*
+.envrc
+.cowork-test-pg.env
+**/*.pem
+**/*.key
+
+# Terraform and infrastructure
+infra
+**/.terraform
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+**/*.tfvars.json
+
+# Git and CI
 .git
 .github
 .husky
+
+# Tests and documentation
 tests
+preuves
 *.md
 
 # TLS certificates and private keys
@@ -12,3 +36,8 @@ db/tls/certs
 infra/nginx/certs
 **/*.key
 **/*.pem
+# Logs and temporary artifacts
+*.log
+*.tar.gz
+*.tar.gz.sha256
+validated-image

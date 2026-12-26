@@ -42,7 +42,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: OSV-Scanner rapport JSON
-        uses: google/osv-scanner-action/osv-scanner-action@v2.3.8
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
         continue-on-error: true
         with:
           scan-args: |-
@@ -55,7 +55,7 @@ jobs:
           name: rapport-osv-scanner
           path: osv-report.json
       - name: OSV-Scanner gate (tableau lisible)
-        uses: google/osv-scanner-action/osv-scanner-action@v2.3.8
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
         with:
           scan-args: |-
             --lockfile=package-lock.json

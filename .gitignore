@@ -193,3 +193,5 @@ tempCodeRunnerFile.py
 *.tfvars
 *.tfvars.json
 crash.log
+# PostgreSQL TLS certificates and private keys
+/db/tls/certs/

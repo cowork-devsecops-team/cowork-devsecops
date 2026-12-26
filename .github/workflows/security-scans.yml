@@ -20,7 +20,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Rapport npm audit
         run: npm audit --omit=dev --json > npm-audit.json || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rapport-npm-audit
@@ -49,7 +49,7 @@ jobs:
             --lockfile=package-lock.json
             --format=json
             --output-file=osv-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rapport-osv-scanner
@@ -92,7 +92,7 @@ jobs:
           format: json
           output: trivy-config.json
           exit-code: 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rapport-trivy
@@ -120,7 +120,7 @@ jobs:
           scan-ref: .
           format: cyclonedx
           output: sbom.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: sbom-cyclonedx
@@ -170,7 +170,7 @@ jobs:
 
       - name: Conserver le rapport Trivy
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-image-report
           path: trivy-image-report.json

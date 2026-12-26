@@ -59,7 +59,7 @@ jobs:
 
       - name: Garder les rapports (lus ensuite par le module IA)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-report
           path: |

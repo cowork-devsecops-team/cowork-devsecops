@@ -3,6 +3,10 @@ FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --ignore-scripts
+# [SÉCURITÉ : addon natif] Compile le seul module natif requis, puis retire la toolchain du stage.
+RUN apk add --no-cache --virtual .native-build-deps python3 make g++ \
+    && npm_config_build_from_source=true npm rebuild better-sqlite3 \
+    && apk del .native-build-deps
 COPY . .
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 

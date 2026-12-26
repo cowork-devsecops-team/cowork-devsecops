@@ -40,6 +40,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --ignore-scripts
+      # [SÉCURITÉ : addon natif] Reconstruit uniquement le driver SQLite requis par les tests.
+      - run: npm_config_build_from_source=true npm rebuild better-sqlite3
       - name: Audit des dépendances de production
         run: npm audit --audit-level=moderate --omit=dev
       - name: Audit complet des dépendances (production + développement, non bloquant temporairement)

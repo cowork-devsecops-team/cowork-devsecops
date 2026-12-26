@@ -1,2 +1,6 @@
 *.sh text eol=lf
 Dockerfile text eol=lf
+
+# Azure Linux deployment scripts
+/infra/azure/deploy/*.sh text eol=lf
+/db/tls/*.sh text eol=lf

@@ -43,12 +43,14 @@ rbacApp.use(cookieParser());
 // que CodeQL trace la protection depuis cookieParser() vers le handler /admin.
 // Les méthodes GET/HEAD/OPTIONS sont exemptées à l'intérieur de requireCsrf.
 rbacApp.use(requireCsrf);
-rbacApp.post("/admin", rateLimit({
+// [SÉCURITÉ : limiteur RBAC test] Applique le limiteur globalement avant la route d'autorisation.
+rbacApp.use(rateLimit({
   windowMs: config.authRateLimitWindowMs,
   limit: config.authRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-}), requireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
+}));
+rbacApp.post("/admin", requireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
 rbacApp.use(errorHandler);
 
 // [TEST : route RBAC] Construit une requête mutante protégée avec cookie CSRF synchronisé.

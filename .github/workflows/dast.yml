@@ -1,0 +1,68 @@
+# DAST (pratique Tier 1 n.9) : OWASP ZAP attaque l'API pendant qu'elle tourne.
+# La pipeline demarre l'API elle-meme : pas besoin du staging. Mode d'emploi : dast/README.md
+name: DAST
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    name: dast-zap
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+
+      - name: Demarrer l'API
+        run: |
+          export QR_SIGNING_KEY="$(openssl rand -hex 32)"
+          # ZAP envoie des centaines de requetes : on releve la limite pour ce scan seulement.
+          export RATE_LIMIT_MAX=100000
+          nohup node dist/server.js > api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:3000/health > /dev/null; then echo "API prete"; exit 0; fi
+            sleep 1
+          done
+          echo "L'API n'a pas demarre"; cat api.log; exit 1
+
+      - name: Scan ZAP a partir d'openapi.yaml
+        run: |
+          mkdir -p zap
+          cp openapi.yaml dast/rules.tsv zap/
+          chmod -R a+rwx zap
+          docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:2.17.0 zap-api-scan.py \
+            -t /zap/wrk/openapi.yaml -f openapi \
+            -c rules.tsv -I \
+            -r zap-report.html -J zap-report.json -w zap-report.md
+
+      - name: Resume du scan dans la page du job
+        if: always()
+        run: |
+          if [ -f zap/zap-report.md ]; then cat zap/zap-report.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Garder les rapports (lus ensuite par le module IA)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: |
+            zap/zap-report.html
+            zap/zap-report.json
+            zap/zap-report.md
+          if-no-files-found: warn
+
+      - name: Journal de l'API en cas d'echec
+        if: failure()
+        run: cat api.log

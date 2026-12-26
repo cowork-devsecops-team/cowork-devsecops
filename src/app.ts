@@ -24,7 +24,10 @@ export interface AppDependencies {
   requireManager?: RequestHandler;
   qrVerifyRateLimit?: RateLimitRequestHandler;
   qrNowSeconds?: () => number;
+  /** Logger pino injecté (tests, rôle D). Absent : logger par défaut du serveur. */
   logger?: Logger;
+  /** Plafond de rate-limit injecté (tests, rôle D). Absent : RATE_LIMIT_MAX. */
+  rateLimitMax?: number;
 }
 
 export function createApp(deps: AppDependencies = {}) {
@@ -36,17 +39,15 @@ export function createApp(deps: AppDependencies = {}) {
   app.disable("x-powered-by");
   app.set("trust proxy", config.trustProxy);
 
+  // En premier : meme les requetes refusees plus loin (CORS, 429) sont journalisees.
   app.use(requestLogger(deps.logger));
   app.use(metricsMiddleware);
   app.use(helmet());
   app.use(cors({ origin: config.corsOrigins }));
   app.use(express.json({ limit: "100kb" }));
-  app.use(rateLimit({
-    windowMs: 60_000,
-    limit: 100,
-    standardHeaders: true,
-    legacyHeaders: false,
-  }));
+  // Requetes max par minute et par adresse IP (RATE_LIMIT_MAX, 100 par defaut).
+  const limit = deps.rateLimitMax ?? config.rateLimitMax;
+  app.use(rateLimit({ windowMs: 60_000, limit, standardHeaders: true, legacyHeaders: false }));
 
   app.use("/health", healthRouter);
   app.use("/metrics", createMetricsRouter(config.metricsToken));
@@ -64,7 +65,6 @@ export function createApp(deps: AppDependencies = {}) {
     rateLimit: deps.qrVerifyRateLimit,
     nowSeconds: deps.qrNowSeconds,
   }));
-
   app.use(notFound);
   app.use(errorHandler);
   return app;

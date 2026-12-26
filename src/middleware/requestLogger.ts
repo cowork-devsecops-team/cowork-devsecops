@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import pinoHttp from "pino-http";
-import type { Logger } from "pino";
+import pino, { type Logger } from "pino";
 import { logger as defaultLogger } from "../logger";
 
 // Une ligne de log par requete HTTP : methode, chemin, statut, duree, identifiant de requete.
@@ -33,6 +33,13 @@ export function requestLogger(log: Logger = defaultLogger) {
         ip: req.remoteAddress,
       }),
       res: (res: { statusCode?: number }) => ({ statusCode: res.statusCode }),
+      // Certaines erreurs (express.json) transportent le corps brut de la requete dans err.body :
+      // il peut contenir un mot de passe. On ne l'ecrit jamais dans les logs.
+      err: (err: Error) => {
+        const serialized: Record<string, unknown> = { ...pino.stdSerializers.err(err) };
+        delete serialized.body;
+        return serialized;
+      },
     },
   });
 }

@@ -27,21 +27,29 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(400).json({ error: { code: "validation_error", message: "Requete invalide" } });
     return;
   }
-
   // Erreur de parsing JSON émise par body-parser (express.json).
   // err.type === "entity.parse.failed" et err.status === 400.
+  // Code unifie avec le correctif ZAP (regle 90022) : invalid_request.
   if (
     typeof err === "object" &&
     err !== null &&
     (err as Record<string, unknown>)["status"] === 400 &&
     (err as Record<string, unknown>)["type"] === "entity.parse.failed"
   ) {
-    res.status(400).json({ error: { code: "validation_error", message: "Requete invalide" } });
+    res.status(400).json({ error: { code: "invalid_request", message: "Requete invalide" } });
     return;
   }
-
-  // Le logger pino-http utilise res.err pour journaliser l'erreur côté serveur.
-  // Le client ne reçoit jamais la stack trace.
+  // Erreurs du CLIENT levees par express.json() : corps trop gros (413), etc.
+  // Sans ce bloc, elles repondaient 500 (trouve par le scan ZAP, regle 90022).
+  const status = (err as { status?: unknown }).status;
+  if (typeof status === "number" && status >= 400 && status < 500) {
+    const code = status === 413 ? "payload_too_large" : "invalid_request";
+    const message = status === 413 ? "Requete trop volumineuse" : "Requete invalide";
+    res.status(status).json({ error: { code, message } });
+    return;
+  }
+  // Le logger de requetes (pino-http) lit res.err et ecrit UNE ligne "request_failed"
+  // avec la stack trace, cote serveur uniquement. Le client ne recoit qu'un message generique.
   res.err = err instanceof Error ? err : new Error(String(err));
   res.status(500).json({ error: { code: "internal_error", message: "Erreur interne" } });
 }

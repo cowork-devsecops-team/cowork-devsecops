@@ -65,3 +65,9 @@ resource "aws_secretsmanager_secret" "qr_signing_key" {
   name       = "cowork/qr-signing-key"
   kms_key_id = aws_kms_key.cowork.arn
 }
+
+# Secret de protection des metriques en production
+resource "aws_secretsmanager_secret" "metrics_token" {
+  name       = "cowork/metrics-token"
+  kms_key_id = aws_kms_key.cowork.arn
+}

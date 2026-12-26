@@ -101,6 +101,7 @@ const schema = z
       .string()
       .min(32, "METRICS_TOKEN doit faire au moins 32 caracteres")
       .optional(),
+    RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
   })
   .superRefine((val, ctx) => {
     if (val.NODE_ENV === "production" && !val.DATABASE_URL) {
@@ -157,4 +158,5 @@ export const config = {
   databaseSslCaFile: env.DATABASE_SSL_CA_FILE,
   logLevel: env.LOG_LEVEL,
   metricsToken: env.METRICS_TOKEN,
+  rateLimitMax: env.RATE_LIMIT_MAX,
 };

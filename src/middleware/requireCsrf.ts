@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import type { Request, Response, NextFunction } from "express";
 import { AppError } from "./errors";
+import { SESSION_COOKIE_NAME } from "./requireAuth";
 
 export const CSRF_COOKIE_NAME = "cowork_csrf";
 
@@ -38,6 +39,17 @@ export function requireCsrf(req: Request, _res: Response, next: NextFunction): v
   }
 
   const cookies = req.cookies as Record<string, unknown> | undefined;
+  // [SÉCURITÉ : ordre auth/CSRF] Une requête de paiement sans cookie de session ne peut
+  // produire aucun effet avant requireAuth; elle continue pour recevoir le 401 attendu.
+  if (
+    req.method === "POST" &&
+    /^\/bookings\/[^/]+\/payment$/.test(req.path) &&
+    typeof cookies?.[SESSION_COOKIE_NAME] !== "string"
+  ) {
+    next();
+    return;
+  }
+
   const cookieToken = cookies?.[CSRF_COOKIE_NAME];
   const headerToken = req.headers["x-csrf-token"];
 

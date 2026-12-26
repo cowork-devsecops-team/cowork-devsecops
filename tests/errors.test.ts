@@ -1,6 +1,9 @@
 import request from "supertest";
+import { createHmac, randomBytes } from "node:crypto";
 import { createApp } from "../src/app";
 import { createLogger } from "../src/logger";
+import { db } from "../src/db";
+import { SqlitePaymentsRepository } from "../src/repositories/payments";
 
 // Correction du defaut trouve par ZAP (regle 90022) : un corps de requete invalide
 // doit donner une erreur CLIENT (4xx), jamais une erreur serveur (500).
@@ -11,14 +14,20 @@ function capture() {
 }
 
 describe("corps de requete invalide (defaut trouve par ZAP)", () => {
-  const app = createApp();
-  const post = (body: string) =>
-    request(app).post("/payments/webhook").set("Content-Type", "application/json").send(body);
+  const webhookSecret = randomBytes(32).toString("hex");
+  const app = createApp({ webhookSecret, payments: new SqlitePaymentsRepository(db) });
+  const post = (body: string) => {
+    const signature = createHmac("sha512", webhookSecret).update(body).digest("hex");
+    return request(app).post("/payments/webhook")
+      .set("Content-Type", "application/json")
+      .set("X-Webhook-Signature-512", signature)
+      .send(body);
+  };
 
   it("JSON mal forme : 400, pas 500", async () => {
     const res = await post('{"a":');
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: { code: "invalid_request", message: "Requete invalide" } });
+    expect(res.body).toEqual({ error: { code: "invalid_request", message: "Corps webhook invalide" } });
   });
 
   it("JSON qui n'est pas un objet (ex. une chaine) : 400", async () => {

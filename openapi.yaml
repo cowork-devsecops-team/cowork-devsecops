@@ -18,7 +18,7 @@ tags:
     description: Responsable A
   - name: QR
 security:
-  - bearerAuth: []
+  - sessionCookie: []
 paths:
   /health:
     get:
@@ -251,44 +251,28 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  # [OPENAPI] Le paiement utilise session cookie, CSRF synchronisé et Idempotency-Key.
   /bookings/{bookingId}/payment:
     post:
       tags: [Payments]
-      summary: Payer une reservation (Stripe Checkout en mode test, ou paiement simule)
+      summary: Creer ou reprendre un paiement de reservation
       description: >-
-        Le montant n'est jamais lu dans la requete : il vient de la reservation.
-        Avec Stripe, le serveur cree (ou renvoie) la session Stripe Checkout de la reservation et repond
-        status pending avec checkoutUrl, la page Stripe ou le client tape sa carte de test ; une seule
-        session ouverte par reservation, quelle que soit la cle. La reservation ne passe a paid qu'a la
-        reception du webhook checkout.session.completed (signature verifiee). En paiement simule, le
-        serveur repond directement status succeeded. La cle d'idempotence evite un double debit en cas de rejeu.
+        Le body est strictement vide : montant et devise proviennent exclusivement de la reservation.
+        L'API crée un lien de paiement hébergé Hyperswitch, sans recevoir ni journaliser de données carte.
+        La même réservation ne peut avoir qu'un paiement pending et le provider_payment_id est stable
+        lors d'une reprise. La réservation devient paid uniquement après un webhook signé et dédupliqué.
+        Le mode mock reste pending et ne simule jamais un paiement réussi.
       parameters:
         - { $ref: "#/components/parameters/BookingId" }
         - name: Idempotency-Key
           in: header
           required: true
           schema: { type: string, minLength: 16, maxLength: 128 }
-      responses:
-        "200":
-          description: Paiement traite
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Payment" }
-        "401": { $ref: "#/components/responses/Unauthorized" }
-        "403": { $ref: "#/components/responses/Forbidden" }
-        "404": { $ref: "#/components/responses/NotFound" }
-        "409":
-          description: Reservation deja payee ou annulee
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Error" }
-  /payments/webhook:
-    post:
-      tags: [Payments]
-      summary: Webhook du fournisseur de paiement (signature verifiee)
-      security: []
-      parameters:
-        - name: Stripe-Signature
+        - name: cowork_csrf
+          in: cookie
+          required: true
+          schema: { type: string }
+        - name: X-CSRF-Token
           in: header
           required: true
           schema: { type: string }
@@ -296,10 +280,60 @@ paths:
         required: true
         content:
           application/json:
-            schema: { type: object }
+            schema: { $ref: "#/components/schemas/PaymentCreateRequest" }
       responses:
-        "200": { description: Evenement accepte }
+        "200":
+          description: Paiement en attente, créé ou repris de manière idempotente
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CsrfError" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "502": { $ref: "#/components/responses/PaymentProviderError" }
+        "503": { $ref: "#/components/responses/PaymentProviderError" }
+        "504": { $ref: "#/components/responses/PaymentProviderError" }
+    get:
+      tags: [Payments]
+      summary: Lire le dernier paiement de sa reservation
+      parameters:
+        - { $ref: "#/components/parameters/BookingId" }
+      responses:
+        "200":
+          description: Etat du paiement, accessible uniquement au propriétaire
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  # [OPENAPI] Le webhook est exempt de CSRF uniquement parce que sa signature HMAC brute est obligatoire.
+  /payments/webhook:
+    post:
+      tags: [Payments]
+      summary: Webhook Hyperswitch (signature HMAC verifiee sur le corps brut)
+      security: []
+      parameters:
+        - name: X-Webhook-Signature-512
+          in: header
+          required: true
+          schema: { type: string, pattern: "^[0-9a-fA-F]{128}$" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HyperswitchWebhook" }
+      responses:
+        "200": { description: Evenement accepte ou rejeu neutralise }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { description: Signature absente ou invalide }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "413": { description: Corps supérieur à 100 Kio }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /bookings/{bookingId}/qr:
     get:
       tags: [QR]
@@ -343,10 +377,10 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
 components:
   securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: cowork_session
   parameters:
     SpaceId:
       name: spaceId
@@ -476,15 +510,40 @@ components:
         status: { type: string, enum: [pending, paid, cancelled] }
     Payment:
       type: object
+      required: [id, bookingId, amountCents, currency, status, checkoutUrl]
       properties:
         id: { type: string, format: uuid }
         bookingId: { type: string, format: uuid }
         amountCents: { type: integer }
+        currency: { type: string, example: MAD }
         status: { type: string, enum: [pending, succeeded, failed] }
         checkoutUrl:
           type: string
           format: uri
-          description: Page Stripe Checkout a ouvrir (https://checkout.stripe.com/...) quand status vaut pending ; absente en paiement simule
+          nullable: true
+          description: Lien de paiement hébergé Hyperswitch, absent en mode disabled/mock.
+    # [OPENAPI] Le corps strictement vide interdit au client de fournir un montant ou une devise.
+    PaymentCreateRequest:
+      type: object
+      additionalProperties: false
+      description: Objet vide; le montant et la devise du client sont refusés.
+    HyperswitchWebhook:
+      type: object
+      additionalProperties: true
+      required: [event_id, event_type, content]
+      properties:
+        event_id: { type: string, minLength: 1, maxLength: 256 }
+        event_type: { type: string, enum: [payment_succeeded, payment_failed] }
+        content:
+          type: object
+          required: [object]
+          properties:
+            object:
+              type: object
+              required: [payment_id, status]
+              properties:
+                payment_id: { type: string, minLength: 1, maxLength: 64 }
+                status: { type: string, enum: [succeeded, failed] }
     QrToken:
       type: object
       properties:
@@ -522,6 +581,11 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     Conflict:
       description: Conflit
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    PaymentProviderError:
+      description: Fournisseur indisponible, réponse rejetée, configuration absente ou délai dépassé
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

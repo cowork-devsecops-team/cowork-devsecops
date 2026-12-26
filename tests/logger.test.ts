@@ -35,14 +35,17 @@ describe("logger JSON : donnees sensibles", () => {
   it("masque mots de passe, jetons et donnees de carte, meme imbriques", () => {
     const c = capture();
     c.log.info(
-      { password: "hunter2", user: { refreshToken: "rt-123", password: "p@ss" }, payment: { cardNumber: "4242424242424242" } },
+      {
+        password: "<PASSWORD_FIXTURE>",
+        user: { refreshToken: "<TOKEN_FIXTURE>", password: "<PASSWORD_FIXTURE>" },
+        payment: { cardNumber: "<PAN_FIXTURE>" },
+      },
       "test",
     );
     const out = c.raw();
-    expect(out).not.toContain("hunter2");
-    expect(out).not.toContain("rt-123");
-    expect(out).not.toContain("p@ss");
-    expect(out).not.toContain("4242424242424242");
+    expect(out).not.toContain("<PASSWORD_FIXTURE>");
+    expect(out).not.toContain("<TOKEN_FIXTURE>");
+    expect(out).not.toContain("<PAN_FIXTURE>");
     expect(out).toContain("[MASQUE]");
   });
 

@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import type Database from "better-sqlite3";
 
 export interface QrPayload {
   jti: string; // identifiant unique du jeton (usage unique)
@@ -40,7 +41,10 @@ export function verifyQr(token: string, key: string, nowSec = Math.floor(Date.no
   } catch {
     return { ok: false, reason: "malformed" };
   }
-  if (typeof payload.bid !== "string" || typeof payload.nbf !== "number" || typeof payload.exp !== "number") {
+  if (
+    typeof payload.jti !== "string" || payload.jti.length === 0 ||
+    typeof payload.bid !== "string" || typeof payload.nbf !== "number" || typeof payload.exp !== "number"
+  ) {
     return { ok: false, reason: "malformed" };
   }
   if (nowSec < payload.nbf) return { ok: false, reason: "not_yet_valid" };
@@ -61,5 +65,17 @@ export class InMemoryScanStore implements ScanStore {
     if (this.used.has(jti)) return false;
     this.used.add(jti);
     return true;
+  }
+}
+
+// [SÉCURITÉ : anti-rejeu QR] Une contrainte SQLite empêche la réutilisation après redémarrage.
+export class SqliteScanStore implements ScanStore {
+  constructor(private readonly database: Database.Database) {}
+
+  async markUsed(jti: string): Promise<boolean> {
+    const result = this.database.prepare(
+      "INSERT OR IGNORE INTO qr_scans (jti, scanned_at) VALUES (?, ?)",
+    ).run(jti, new Date().toISOString());
+    return result.changes === 1;
   }
 }

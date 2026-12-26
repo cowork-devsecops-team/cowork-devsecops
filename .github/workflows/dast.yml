@@ -22,6 +22,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --ignore-scripts
+      # [SÉCURITÉ : addon natif] Le job DAST démarre l'API qui importe SQLite pour l'authentification.
+      - run: npm_config_build_from_source=true npm rebuild better-sqlite3
       - run: npm run build
 
       - name: Demarrer l'API

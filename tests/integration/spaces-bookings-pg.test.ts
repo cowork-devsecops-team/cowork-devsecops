@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import request from "supertest";
+import { csrfPost } from "../helpers/csrf";
 import { Pool, type PoolClient } from "pg";
 import { createApp } from "../../src/app";
 import { PgBookingsRepository } from "../../src/repositories/pg-bookings";
@@ -137,7 +138,7 @@ maybeDescribe("PostgreSQL Spaces, Availability, Bookings et QR", () => {
   it("persiste les réservations, calcule le prix depuis SQL et conserve l'isolation IDOR", async () => {
     const ownerApp = appFor(OWNER_ID);
     const otherApp = appFor(OTHER_ID);
-    const created = await request(ownerApp).post("/bookings").send(slot(9)).expect(201);
+    const created = await csrfPost(ownerApp, "/bookings").send(slot(9)).expect(201);
     expect(created.body).toMatchObject({
       spaceId: SPACE_ID,
       userId: OWNER_ID,
@@ -158,7 +159,7 @@ maybeDescribe("PostgreSQL Spaces, Availability, Bookings et QR", () => {
     expect((await request(otherApp).get("/bookings").expect(200)).body).toEqual([]);
     expect((await request(ownerApp).get("/bookings").expect(200)).body).toContainEqual(created.body);
 
-    await request(ownerApp).post("/bookings").send(slot(9)).expect(409);
+    await csrfPost(ownerApp, "/bookings").send(slot(9)).expect(409);
     const availability = await request(ownerApp)
       .get(`/spaces/${SPACE_ID}/availability`)
       .query({ date: DATE })
@@ -169,8 +170,8 @@ maybeDescribe("PostgreSQL Spaces, Availability, Bookings et QR", () => {
 
   it("utilise no_double_booking pour arbitrer deux insertions concurrentes", async () => {
     const responses = await Promise.all([
-      request(appFor(OWNER_ID)).post("/bookings").send(slot(10)),
-      request(appFor(OTHER_ID)).post("/bookings").send(slot(10)),
+      csrfPost(appFor(OWNER_ID), "/bookings").send(slot(10)),
+      csrfPost(appFor(OTHER_ID), "/bookings").send(slot(10)),
     ]);
     expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
 
@@ -260,30 +261,30 @@ maybeDescribe("PostgreSQL Spaces, Availability, Bookings et QR", () => {
 
   it("refuse un créneau hors disponibilité et permet de réutiliser un créneau annulé", async () => {
     const app = appFor(OWNER_ID);
-    const unavailable = await request(app).post("/bookings").send(slot(12)).expect(409);
+    const unavailable = await csrfPost(app, "/bookings").send(slot(12)).expect(409);
     expect(unavailable.body).toEqual({
       error: { code: "conflict", message: "Créneau indisponible" },
     });
 
-    const created = await request(app).post("/bookings").send(slot(13)).expect(201);
+    const created = await csrfPost(app, "/bookings").send(slot(13)).expect(201);
     const cancelled = await bookings.cancel(created.body.id as string);
     expect(cancelled?.status).toBe("cancelled");
     expect(await bookings.isReserved(SPACE_ID, new Date(at(13)), new Date(at(14)))).toBe(false);
-    await request(app).post("/bookings").send(slot(13)).expect(201);
+    await csrfPost(app, "/bookings").send(slot(13)).expect(201);
   });
 
   it("crée une réservation payée, délivre son QR et refuse le rejeu dans le même PostgreSQL", async () => {
     const nowSeconds = Math.floor(Date.parse(`${DATE}T11:15:00.000Z`) / 1000);
     const app = appFor(OWNER_ID, nowSeconds);
-    const created = await request(app).post("/bookings").send(slot(11)).expect(201);
+    const created = await csrfPost(app, "/bookings").send(slot(11)).expect(201);
     expect((await bookings.markPaid(created.body.id as string))?.status).toBe("paid");
     expect(await bookings.markPaid(created.body.id as string)).toBeUndefined();
 
     const issued = await request(app).get(`/bookings/${created.body.id as string}/qr`).expect(200);
-    const firstUse = await request(app).post("/qr/verify").send({ token: issued.body.token }).expect(200);
+    const firstUse = await csrfPost(app, "/qr/verify").send({ token: issued.body.token }).expect(200);
     expect(firstUse.body).toEqual({ valid: true, bookingId: created.body.id });
 
-    const replay = await request(app).post("/qr/verify").send({ token: issued.body.token }).expect(200);
+    const replay = await csrfPost(app, "/qr/verify").send({ token: issued.body.token }).expect(200);
     expect(replay.body).toEqual({ valid: false, reason: "already_used" });
 
     const stored = await pool.query<{ count: number }>(

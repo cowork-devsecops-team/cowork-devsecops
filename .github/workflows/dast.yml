@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
@@ -27,8 +27,13 @@ jobs:
       - name: Demarrer l'API
         run: |
           export QR_SIGNING_KEY="$(openssl rand -hex 32)"
-          # ZAP envoie des centaines de requetes : on releve la limite pour ce scan seulement.
+          # [TEST : démarrage DAST] La configuration exige une clé JWT éphémère.
+          export JWT_SECRET="$(openssl rand -hex 32)"
+          # ZAP envoie des centaines de requetes : on releve la limite globale pour ce scan.
           export RATE_LIMIT_MAX=100000
+          # [SÉCURITÉ : DAST] Le rate-limiter de login a son propre store ; on le relève aussi
+          # pour éviter que ZAP obtienne des 429 après 5 tentatives et ne puisse pas tester.
+          export LOGIN_RATE_LIMIT_MAX=1000
           nohup node dist/server.js > api.log 2>&1 &
           for i in $(seq 1 30); do
             if curl -sf http://localhost:3000/health > /dev/null; then echo "API prete"; exit 0; fi
@@ -54,7 +59,7 @@ jobs:
 
       - name: Garder les rapports (lus ensuite par le module IA)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: zap-report
           path: |

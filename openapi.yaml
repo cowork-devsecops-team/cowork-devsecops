@@ -46,6 +46,16 @@ paths:
       tags: [Auth]
       summary: Creer un compte
       security: []
+      # [OPENAPI] Les mutations d'auth exigent le jeton synchronisé avec le cookie CSRF.
+      parameters:
+        - in: cookie
+          name: cowork_csrf
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -58,6 +68,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/User" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "403": { $ref: "#/components/responses/CsrfError" }
         "409": { $ref: "#/components/responses/Conflict" }
   /auth/login:
     description: >
@@ -67,6 +78,18 @@ paths:
       tags: [Auth]
       summary: Se connecter
       security: []
+      # [OPENAPI] Le navigateur envoie le cookie CSRF et son en-tête miroir avant la connexion.
+      # Le JWT de session est posé dans le cookie HttpOnly cowork_session (jamais dans le body).
+      # Un nouveau csrfToken est renvoyé dans le body pour rafraîchir la protection post-login.
+      parameters:
+        - in: cookie
+          name: cowork_csrf
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -74,13 +97,44 @@ paths:
             schema: { $ref: "#/components/schemas/LoginRequest" }
       responses:
         "200":
-          description: Jetons emis
+          description: >
+            Connexion reussie. Le JWT de session est pose dans le cookie HttpOnly
+            cowork_session (Secure, SameSite=Strict). Le csrfToken renvoyé dans le body
+            remplace le cookie cowork_csrf pour les requetes suivantes.
+          headers:
+            Set-Cookie:
+              description: >
+                cowork_session=<JWT>; HttpOnly; Secure; SameSite=Strict; Path=/
+                cowork_csrf=<token>; Secure; SameSite=Strict; Path=/
+              schema: { type: string }
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/TokenPair" }
+              schema: { $ref: "#/components/schemas/LoginResponse" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CsrfError" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+  /auth/csrf:
+    get:
+      tags: [Auth]
+      summary: Obtenir un jeton CSRF frais
+      security: []
+      # [OPENAPI] Appeler avant toute mutation d'auth. Pose le cookie cowork_csrf et retourne
+      # le même token dans le body pour le header X-CSRF-Token.
+      responses:
+        "200":
+          description: Jeton CSRF frais
+          headers:
+            Set-Cookie:
+              description: cowork_csrf=<token>; Secure; SameSite=Strict; Path=/
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [csrfToken]
+                properties:
+                  csrfToken: { type: string }
   /auth/refresh:
     description: >
       Contrat futur du Role A uniquement. Cette route n'est pas enregistree
@@ -105,13 +159,53 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/TokenPair" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Se deconnecter (efface les cookies de session et CSRF)
+      parameters:
+        - in: cookie
+          name: cowork_csrf
+          required: true
+          schema: { type: string }
+        - in: header
+          name: X-CSRF-Token
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Deconnecte. Les cookies cowork_session et cowork_csrf sont effacés.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message: { type: string, example: Deconnecte }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/CsrfError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Profil de l'utilisateur connecte
+      responses:
+        "200":
+          description: Profil de l'utilisateur
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /spaces:
     description: >
       Dans l'implementation actuelle, cette route est publique. La politique
       d'acces definitive reste en attente de confirmation du Role A.
     get:
       tags: [Spaces]
-      summary: Lister les espaces
+      summary: Lister les espaces disponibles (public, sans authentification)
+      # [OPENAPI] Les espaces sont publics : un visiteur non connecté peut les consulter
+      # avant de créer un compte. Aucun PII ni donnée de réservation n'est exposé ici.
       security: []
       responses:
         "200":
@@ -130,7 +224,8 @@ paths:
       d'acces definitive reste en attente de confirmation du Role A.
     get:
       tags: [Spaces]
-      summary: Creneaux disponibles d'un espace pour un jour donne
+      summary: Creneaux disponibles d'un espace pour un jour donne (public)
+      # [OPENAPI] Public : aucun PII exposé, seulement des créneaux horaires et leur disponibilité.
       security: []
       parameters:
         - { $ref: "#/components/parameters/SpaceId" }
@@ -234,8 +329,14 @@ paths:
       enregistree dans createApp; aucun paiement Stripe ou simule n'est implemente.
     post:
       tags: [Payments]
-      summary: Payer une reservation (Stripe en mode test ou paiement simule)
-      description: Le montant n'est jamais lu dans la requete. La cle d'idempotence evite un double debit en cas de rejeu.
+      summary: Payer une reservation (Stripe Checkout en mode test, ou paiement simule)
+      description: >-
+        Le montant n'est jamais lu dans la requete : il vient de la reservation.
+        Avec Stripe, le serveur cree (ou renvoie) la session Stripe Checkout de la reservation et repond
+        status pending avec checkoutUrl, la page Stripe ou le client tape sa carte de test ; une seule
+        session ouverte par reservation, quelle que soit la cle. La reservation ne passe a paid qu'a la
+        reception du webhook checkout.session.completed (signature verifiee). En paiement simule, le
+        serveur repond directement status succeeded. La cle d'idempotence evite un double debit en cas de rejeu.
       parameters:
         - { $ref: "#/components/parameters/BookingId" }
         - name: Idempotency-Key
@@ -358,6 +459,8 @@ components:
             message: { type: string }
     RegisterRequest:
       type: object
+      # [OPENAPI] Les champs non décrits (dont role, isAdmin et permissions) sont rejetés par Zod.
+      additionalProperties: false
       required: [email, password]
       properties:
         email: { type: string, format: email }
@@ -377,11 +480,26 @@ components:
         name: { type: string }
         role: { type: string, enum: [user, manager] }
     TokenPair:
+      # [OPENAPI] Conservé pour compatibilité avec les branches intégration Rôle B/D qui
+      # référencent encore ce schéma. Non utilisé par les routes auth de feat/auth.
       type: object
       properties:
         accessToken: { type: string }
         refreshToken: { type: string }
         expiresIn: { type: integer, description: Duree de vie du jeton d'acces en secondes }
+    LoginResponse:
+      # [OPENAPI] Réponse réelle de POST /auth/login et POST /auth/logout (session cookie).
+      # Le JWT n'est PAS dans ce body — il est dans le cookie HttpOnly cowork_session.
+      type: object
+      required: [user, csrfToken]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        csrfToken:
+          type: string
+          description: >
+            Nouveau jeton CSRF à utiliser pour les requêtes mutantes suivantes.
+            À envoyer en header X-CSRF-Token ET en cookie cowork_csrf (synchronisé
+            automatiquement par le serveur via Set-Cookie).
     Space:
       type: object
       required: [id, name, kind, capacity, hourlyRateCents, currency]
@@ -461,7 +579,11 @@ components:
         id: { type: string, format: uuid }
         bookingId: { type: string, format: uuid }
         amountCents: { type: integer }
-        status: { type: string, enum: [succeeded, failed] }
+        status: { type: string, enum: [pending, succeeded, failed] }
+        checkoutUrl:
+          type: string
+          format: uri
+          description: Page Stripe Checkout a ouvrir (https://checkout.stripe.com/...) quand status vaut pending ; absente en paiement simule
     QrToken:
       type: object
       required: [token, validFrom, validUntil]
@@ -507,7 +629,9 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     TooManyRequests:
+      # [OPENAPI] Le login est limité par IP; le serveur retourne Retry-After et RateLimit-*.
       description: >
+        Trop de requetes; attendre Retry-After avant un nouvel essai.
         Limite globale par adresse IP (100 requetes/minute); POST /bookings et
         POST /qr/verify ont en plus une limite de 10 requetes/minute.
       content:
@@ -517,6 +641,12 @@ components:
           schema: { type: string }
     InternalServerError:
       description: Erreur interne; les details SQL et les donnees sensibles ne sont pas exposes.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    CsrfError:
+      # [OPENAPI] Cookie cowork_csrf absent ou header X-CSRF-Token non synchronisé.
+      description: Jeton CSRF invalide ou manquant. Appeler GET /auth/csrf pour en obtenir un.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

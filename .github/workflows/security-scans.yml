@@ -14,13 +14,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
       - name: Rapport npm audit
         run: npm audit --omit=dev --json > npm-audit.json || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rapport-npm-audit
@@ -42,20 +42,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: OSV-Scanner rapport JSON
-        uses: google/osv-scanner-action/osv-scanner-action@v2.3.8
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
         continue-on-error: true
         with:
           scan-args: |-
             --lockfile=package-lock.json
             --format=json
             --output-file=osv-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rapport-osv-scanner
           path: osv-report.json
       - name: OSV-Scanner gate (tableau lisible)
-        uses: google/osv-scanner-action/osv-scanner-action@v2.3.8
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.0
         with:
           scan-args: |-
             --lockfile=package-lock.json
@@ -92,7 +92,7 @@ jobs:
           format: json
           output: trivy-config.json
           exit-code: 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rapport-trivy
@@ -120,11 +120,21 @@ jobs:
           scan-ref: .
           format: cyclonedx
           output: sbom.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: sbom-cyclonedx
           path: sbom.cdx.json
+
+      - name: Resume SBOM
+        if: failure()
+        run: |
+          {
+            echo "## Gate SBOM : ECHEC"
+            echo "- Cause possible : generation ou publication du SBOM en echec."
+            echo "- Action : consulter les logs Trivy et upload-artifact."
+            echo "- Correction : verifier les dependances, la configuration et le fichier CycloneDX."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   image-scan:
     name: image-scan
@@ -160,8 +170,18 @@ jobs:
 
       - name: Conserver le rapport Trivy
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-image-report
           path: trivy-image-report.json
           if-no-files-found: warn
+
+      - name: Resume image Docker
+        if: failure()
+        run: |
+          {
+            echo "## Gate image Docker : ECHEC"
+            echo "- Cause possible : build Docker, scan Trivy ou publication du rapport en echec."
+            echo "- Action : consulter les logs et le rapport trivy-image-report si disponible."
+            echo "- Correction : corriger le build ou les vulnerabilites bloquantes, puis relancer."
+          } >> "$GITHUB_STEP_SUMMARY"

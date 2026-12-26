@@ -1,0 +1,31 @@
+Preuves RBAC Étape 4 — vérifiées par Jest/Supertest
+Branche: feat/auth
+
+POST /auth/register avec role=admin
+HTTP 400 validation_error; aucune ligne créée pour l'adresse jetable.
+
+POST /auth/register avec isAdmin=true ou permissions=["*"]
+HTTP 400 validation_error; aucune ligne créée.
+
+Inscription valide
+HTTP 201; lecture SQLite: role=user.
+
+GET /auth/me avec cookie de session valide, X-Role: admin, X-User-Role: admin et role=admin en query/body
+HTTP 200; réponse JSON role=user (source SQLite).
+
+GET /auth/me sans cookie
+HTTP 401.
+
+GET /auth/me avec cookie malformé / signature mauvaise clé / token expiré
+HTTP 401.
+
+GET /admin protégé par requireRole(manager), utilisateur SQLite user et claim JWT manager
+HTTP 403 forbidden.
+
+GET /admin sans cookie
+HTTP 401.
+
+GET /admin, compte promu directement en SQLite de test en manager
+HTTP 200.
+
+Aucun JWT n'est conservé dans ce fichier. Les tests passent via Supertest avec cookies Secure passés explicitement; curl peut ignorer un cookie Secure sur HTTP localhost, sans modification des attributs Secure.

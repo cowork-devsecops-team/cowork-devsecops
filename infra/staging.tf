@@ -134,7 +134,9 @@ resource "aws_instance" "staging" {
     systemctl enable --now docker
 
     # Installation officielle de AWS CLI v2
-    curl -fsSL https://awscli.amazonaws.com/v2/install.sh | bash -s -- --system
+    if ! command -v aws >/dev/null 2>&1; then
+      dnf install -y awscli-2
+    fi
     aws --version
 
     # Installation de Docker Compose v2.29.7

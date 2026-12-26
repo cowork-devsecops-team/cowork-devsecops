@@ -21,6 +21,7 @@ import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import request from "supertest";
+import { csrfPost } from "../helpers/csrf";
 import { Pool } from "pg";
 import { createApp } from "../../src/app";
 import { PgBookingsRepository } from "../../src/repositories/pg-bookings";
@@ -116,7 +117,7 @@ async function countScans(bookingId: string): Promise<number> {
 /** Crée une réservation payée via l'API puis l'API QR, comme le ferait le parcours nominal. */
 async function createPaidBookingWithQr(hour: number): Promise<{ bookingId: string; token: string }> {
   const app = appWith({ requireAuth: asUser(OWNER_ID) });
-  const created = await request(app).post("/bookings").send(slot(hour)).expect(201);
+  const created = await csrfPost(app, "/bookings").send(slot(hour)).expect(201);
   const bookingId = created.body.id as string;
   await bookings.markPaid(bookingId);
   const issued = await request(app).get(`/bookings/${bookingId}/qr`).expect(200);
@@ -150,12 +151,12 @@ maybeDescribe("PostgreSQL — frontières auth/manager (stubs de middleware)", (
     const app = appWith({});
     const before = await countBookings();
 
-    const created = await request(app).post("/bookings").send(slot(9)).expect(401);
+    const created = await csrfPost(app, "/bookings").send(slot(9)).expect(401);
     expect(created.body).toEqual({
       error: { code: "unauthorized", message: "Authentification requise" },
     });
     await request(app).get("/bookings").expect(401);
-    await request(app).post("/qr/verify").send({ token: "peu-importe" }).expect(401);
+    await csrfPost(app, "/qr/verify").send({ token: "peu-importe" }).expect(401);
 
     expect(await countBookings()).toBe(before);
     const availability = await request(app)
@@ -170,7 +171,7 @@ maybeDescribe("PostgreSQL — frontières auth/manager (stubs de middleware)", (
     const { bookingId, token } = await createPaidBookingWithQr(10);
     const app = appWith({ requireAuth: asUser(OWNER_ID), requireManager: managerDeny });
 
-    const denied = await request(app).post("/qr/verify").send({ token }).expect(403);
+    const denied = await csrfPost(app, "/qr/verify").send({ token }).expect(403);
     expect(denied.body).toEqual({ error: { code: "forbidden", message: "Accès refusé" } });
     expect(await countScans(bookingId)).toBe(0);
   });
@@ -182,10 +183,10 @@ maybeDescribe("PostgreSQL — frontières auth/manager (stubs de middleware)", (
     const nowSeconds = Math.floor(Date.parse(`${DATE}T11:30:00.000Z`) / 1000);
     const app = appWith({ requireAuth: asUser(OWNER_ID), requireManager: managerAllow, nowSeconds });
 
-    const first = await request(app).post("/qr/verify").send({ token }).expect(200);
+    const first = await csrfPost(app, "/qr/verify").send({ token }).expect(200);
     expect(first.body).toEqual({ valid: true, bookingId });
 
-    const replay = await request(app).post("/qr/verify").send({ token }).expect(200);
+    const replay = await csrfPost(app, "/qr/verify").send({ token }).expect(200);
     expect(replay.body).toEqual({ valid: false, reason: "already_used" });
     expect(await countScans(bookingId)).toBe(1);
   });
@@ -194,7 +195,7 @@ maybeDescribe("PostgreSQL — frontières auth/manager (stubs de middleware)", (
     const before = await countBookings();
     const app = appWith({ requireAuth: asUser("pas-un-uuid") });
 
-    const res = await request(app).post("/bookings").send(slot(14)).expect(401);
+    const res = await csrfPost(app, "/bookings").send(slot(14)).expect(401);
     expect(res.body).toEqual({
       error: { code: "unauthorized", message: "Authentification requise" },
     });

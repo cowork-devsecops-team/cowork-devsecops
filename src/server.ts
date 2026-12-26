@@ -1,6 +1,6 @@
 import { createApp } from "./app";
 import { config } from "./config";
-import { createPool } from "./db";
+import { createPool } from "./pg";
 import { PgScanStore } from "./repositories/qr-scan";
 import { PgBookingsRepository } from "./repositories/pg-bookings";
 import { PgSpacesRepository } from "./repositories/pg-spaces";

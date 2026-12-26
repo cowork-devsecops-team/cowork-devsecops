@@ -17,7 +17,7 @@ import { isValidPemCertificateBundle, pemCertificateBlocks } from "../src/pem-ca
 jest.mock("pg", () => ({ Pool: jest.fn() }));
 
 import { Pool } from "pg";
-import { poolOptions, createPool } from "../src/db";
+import { poolOptions, createPool } from "../src/pg";
 import { createApp } from "../src/app";
 import { config } from "../src/config";
 
@@ -174,9 +174,9 @@ describe("isValidPemCertificateBundle — validation X.509 réelle des blocs PEM
 });
 
 describe("app.set('trust proxy') — branchement Express", () => {
-  it("vaut 0 par défaut en local (aucun proxy de confiance)", () => {
+  it("vaut false par défaut en local (aucun proxy de confiance)", () => {
     const app: Express = createApp();
-    expect(app.get("trust proxy")).toBe(0);
+    expect(app.get("trust proxy")).toBe(false);
   });
 
   it("reflète TRUST_PROXY depuis l'environnement lors du chargement du module", () => {
@@ -202,10 +202,13 @@ describe("app.set('trust proxy') — branchement Express", () => {
     expect(app && app.get("trust proxy")).toBe(2);
   });
 
-  it("expose la configuration validée (trustProxy entier, databaseSsl booléen)", () => {
-    expect(typeof config.trustProxy).toBe("number");
-    expect(Number.isInteger(config.trustProxy)).toBe(true);
-    expect(config.trustProxy).toBeGreaterThanOrEqual(0);
+  it("expose la configuration validée (trustProxy false|loopback|entier, databaseSsl booléen)", () => {
+    // Union Roles A+B : false/loopback (Role A) ou entier >= 0 (Role B, ingress Azure).
+    expect(
+      config.trustProxy === false ||
+        config.trustProxy === "loopback" ||
+        (typeof config.trustProxy === "number" && Number.isInteger(config.trustProxy) && config.trustProxy >= 0),
+    ).toBe(true);
     expect(typeof config.databaseSsl).toBe("boolean");
   });
 });

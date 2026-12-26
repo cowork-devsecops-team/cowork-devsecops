@@ -22,7 +22,7 @@ jobs:
         run: semgrep --test rules/
       - name: Semgrep (regles Node et Express)
         run: semgrep scan --config p/nodejs --config p/expressjs --config p/security-audit --config rules/ --exclude=rules/no-exec-with-user-input.ts --error --sarif --output semgrep.sarif .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: semgrep-sarif
@@ -42,11 +42,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v4
         with:
           languages: javascript-typescript
           config-file: .github/codeql/codeql-config.yml
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
       - name: Resume SAST CodeQL
         if: failure()
         run: |

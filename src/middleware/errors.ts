@@ -1,23 +1,36 @@
-import type { NextFunction, Request, Response } from "express";
+import type { Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
 
+// [CONTRAT API] Erreur métier contrôlée utilisée par les routes et middlewares.
 export class AppError extends Error {
-  constructor(
-    public readonly status: number,
-    public readonly code: string,
-    message: string,
-  ) {
+  public readonly status: number;
+  public readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
     super(message);
+    this.name = "AppError";
+    this.status = status;
+    this.code = code;
   }
 }
 
+// [CONTRAT API] Capture les routes inexistantes avant le gestionnaire global.
 export function notFound(_req: Request, res: Response): void {
-  res.status(404).json({ error: { code: "not_found", message: "Ressource introuvable" } });
+  res.status(404).json({ error: { code: "not_found", message: "Route introuvable" } });
 }
 
-// Ne renvoie JAMAIS la stack trace au client.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction): void {
+// [SÉCURITÉ : gestion centralisée] Traduit les erreurs en réponses sans exposer de détails internes.
+export function errorHandler(err: unknown, _req: Request, res: Response, next: NextFunction): void {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+
+  // [OBSERVABILITÉ : erreur HTTP] Le logger garde la cause uniquement côté serveur.
+  if (err instanceof Error) {
+    (res as Response & { err?: Error }).err = err;
+  }
+
   if (err instanceof AppError) {
     res.status(err.status).json({ error: { code: err.code, message: err.message } });
     return;
@@ -27,29 +40,27 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     res.status(400).json({ error: { code: "validation_error", message: "Requete invalide" } });
     return;
   }
-  // Erreur de parsing JSON émise par body-parser (express.json).
-  // err.type === "entity.parse.failed" et err.status === 400.
-  // Code unifie avec le correctif ZAP (regle 90022) : invalid_request.
-  if (
-    typeof err === "object" &&
-    err !== null &&
-    (err as Record<string, unknown>)["status"] === 400 &&
-    (err as Record<string, unknown>)["type"] === "entity.parse.failed"
-  ) {
-    res.status(400).json({ error: { code: "invalid_request", message: "Requete invalide" } });
-    return;
+
+  // [SÉCURITÉ : JSON malformé] Body-parser et les limites de taille restent des erreurs client 4xx.
+  if (typeof err === "object" && err !== null) {
+    const details = err as { status?: unknown; type?: unknown };
+    if (details.status === 400 && (err instanceof SyntaxError || details.type === "entity.parse.failed")) {
+      res.status(400).json({ error: { code: "invalid_request", message: "Requete invalide" } });
+      return;
+    }
+    if (typeof details.status === "number" && details.status >= 400 && details.status < 500) {
+      const status = details.status;
+      const code = status === 413 ? "payload_too_large" : "invalid_request";
+      const message = status === 413 ? "Requete trop volumineuse" : "Requete invalide";
+      res.status(status).json({ error: { code, message } });
+      return;
+    }
   }
-  // Erreurs du CLIENT levees par express.json() : corps trop gros (413), etc.
-  // Sans ce bloc, elles repondaient 500 (trouve par le scan ZAP, regle 90022).
-  const status = (err as { status?: unknown }).status;
-  if (typeof status === "number" && status >= 400 && status < 500) {
-    const code = status === 413 ? "payload_too_large" : "invalid_request";
-    const message = status === 413 ? "Requete trop volumineuse" : "Requete invalide";
-    res.status(status).json({ error: { code, message } });
-    return;
+
+  // [SÉCURITÉ : anti-fuite] Le détail serveur n'est jamais renvoyé au client.
+  if (process.env.NODE_ENV !== "test") {
+    const detail = err instanceof Error ? `${err.name}: ${err.message}` : "Unknown error";
+    console.error(`[internal_error] ${detail}`);
   }
-  // Le logger de requetes (pino-http) lit res.err et ecrit UNE ligne "request_failed"
-  // avec la stack trace, cote serveur uniquement. Le client ne recoit qu'un message generique.
-  res.err = err instanceof Error ? err : new Error(String(err));
-  res.status(500).json({ error: { code: "internal_error", message: "Erreur interne" } });
+  res.status(500).json({ error: { code: "internal_error", message: "Erreur interne du serveur" } });
 }

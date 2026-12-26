@@ -5,6 +5,7 @@ import { createApp } from "../src/app";
 import { config } from "../src/config";
 import { verifyQr } from "../src/services/qr";
 import { InMemoryBookingsRepository } from "../src/repositories/bookings";
+import { csrfPost } from "./helpers/csrf";
 
 const spaceId = "11111111-1111-4111-8111-111111111111";
 const unknownSpaceId = "33333333-3333-4333-8333-333333333333";
@@ -31,16 +32,18 @@ function appFor(userId: string, bookings = new InMemoryBookingsRepository()) {
 
 describe("réservations HTTP", () => {
   it("refuse la création et la lecture sans identité", async () => {
+    // [TEST : CSRF] Le CSRF passe mais requireAuth refuse → 401
     const app = createApp();
-    const created = await request(app).post("/bookings").send(slot).expect(401);
+    const created = await csrfPost(app, "/bookings").send(slot).expect(401);
     const read = await request(app).get(`/bookings/${missingId}`).expect(401);
     expect(created.body).toEqual({ error: { code: "unauthorized", message: "Authentification requise" } });
     expect(read.body).toEqual(created.body);
   });
 
   it("refuse une identité absente même si le middleware appelle next", async () => {
+    // [TEST : CSRF] Le CSRF passe, requireAuth appelle next() sans définir userId → 401
     const app = createApp({ requireAuth: (_req, _res, next) => next() });
-    const res = await request(app).post("/bookings").send(slot).expect(401);
+    const res = await csrfPost(app, "/bookings").send(slot).expect(401);
     expect(res.body.error.code).toBe("unauthorized");
   });
 
@@ -53,7 +56,7 @@ describe("réservations HTTP", () => {
   it("refuse la lecture quand le middleware appelle next sans identité", async () => {
     const bookings = new InMemoryBookingsRepository();
     const owner = appFor(ownerId, bookings).app;
-    const created = await request(owner).post("/bookings").send(slot).expect(201);
+    const created = await csrfPost(owner, "/bookings").send(slot).expect(201);
     const anonymous = createApp({
       requireAuth: (_req, _res, next) => next(),
       bookings,
@@ -65,7 +68,7 @@ describe("réservations HTTP", () => {
 
   it("crée une réservation au prix du serveur", async () => {
     const { app } = appFor(ownerId);
-    const res = await request(app).post("/bookings").send(slot).expect(201);
+    const res = await csrfPost(app, "/bookings").send(slot).expect(201);
     expect(res.body).toMatchObject({
       spaceId,
       userId: ownerId,
@@ -80,13 +83,13 @@ describe("réservations HTTP", () => {
 
   it("rejette un prix ou un utilisateur envoyés par le client", async () => {
     const { app } = appFor(ownerId);
-    const res = await request(app).post("/bookings").send({ ...slot, priceCents: 1, userId: otherId }).expect(400);
+    const res = await csrfPost(app, "/bookings").send({ ...slot, priceCents: 1, userId: otherId }).expect(400);
     expect(res.body.error.code).toBe("validation_error");
   });
 
   it("rejette un créneau qui n'est pas une heure entière", async () => {
     const { app } = appFor(ownerId);
-    const res = await request(app).post("/bookings").send({
+    const res = await csrfPost(app, "/bookings").send({
       spaceId,
       startsAt: "2026-12-15T09:30:00.000Z",
       endsAt: "2026-12-15T10:30:00.000Z",
@@ -96,14 +99,14 @@ describe("réservations HTTP", () => {
 
   it("renvoie 404 si l'espace n'existe pas", async () => {
     const { app } = appFor(ownerId);
-    const res = await request(app).post("/bookings").send({ ...slot, spaceId: unknownSpaceId }).expect(404);
+    const res = await csrfPost(app, "/bookings").send({ ...slot, spaceId: unknownSpaceId }).expect(404);
     expect(res.body.error.code).toBe("not_found");
   });
 
   it("renvoie 409 si le créneau est déjà réservé", async () => {
     const { app } = appFor(ownerId);
-    await request(app).post("/bookings").send(slot).expect(201);
-    const res = await request(app).post("/bookings").send(slot).expect(409);
+    await csrfPost(app, "/bookings").send(slot).expect(201);
+    const res = await csrfPost(app, "/bookings").send(slot).expect(409);
     expect(res.body).toEqual({ error: { code: "conflict", message: "Créneau indisponible" } });
   });
 
@@ -112,8 +115,8 @@ describe("réservations HTTP", () => {
     const owner = appFor(ownerId, bookings).app;
     const other = appFor(otherId, bookings).app;
     const responses = await Promise.all([
-      request(owner).post("/bookings").send(slot),
-      request(other).post("/bookings").send(slot),
+      csrfPost(owner, "/bookings").send(slot),
+      csrfPost(other, "/bookings").send(slot),
     ]);
     const created = responses.find((res) => res.status === 201);
     const rejected = responses.find((res) => res.status === 409);
@@ -121,7 +124,7 @@ describe("réservations HTTP", () => {
     expect(rejected?.body).toEqual({ error: { code: "conflict", message: "Créneau indisponible" } });
     expect(created?.body.userId === ownerId || created?.body.userId === otherId).toBe(true);
     expect(await bookings.findById(created!.body.id)).toEqual(created!.body);
-    const again = await request(owner).post("/bookings").send(slot);
+    const again = await csrfPost(owner, "/bookings").send(slot);
     expect(again.status).toBe(409);
   });
 
@@ -129,7 +132,7 @@ describe("réservations HTTP", () => {
     const bookings = new InMemoryBookingsRepository();
     const owner = appFor(ownerId, bookings).app;
     const other = appFor(otherId, bookings).app;
-    const created = await request(owner).post("/bookings").send(slot).expect(201);
+    const created = await csrfPost(owner, "/bookings").send(slot).expect(201);
 
     const own = await request(owner).get(`/bookings/${created.body.id}`).expect(200);
     expect(own.body).toEqual(created.body);
@@ -146,7 +149,7 @@ describe("réservations HTTP", () => {
     const otherApp = appFor(otherId, bookings).app;
 
     // A crée une réservation, B en ignore l'existence
-    const created = await request(ownerApp).post("/bookings").send(slot).expect(201);
+    const created = await csrfPost(ownerApp, "/bookings").send(slot).expect(201);
 
     // B : UUID valide mais inexistant dans le repository
     const unknownUuid = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
@@ -173,8 +176,8 @@ describe("réservations HTTP", () => {
 
     // A crée une réservation, B en crée une autre sur un autre espace
     const slotB = { ...slot, spaceId: "22222222-2222-4222-8222-222222222222" };
-    const resA = await request(ownerApp).post("/bookings").send(slot).expect(201);
-    const resB = await request(otherApp).post("/bookings").send(slotB).expect(201);
+    const resA = await csrfPost(ownerApp, "/bookings").send(slot).expect(201);
+    const resB = await csrfPost(otherApp, "/bookings").send(slotB).expect(201);
 
     // A ne voit que sa réservation
     const listA = await request(ownerApp).get("/bookings").expect(200);
@@ -200,7 +203,7 @@ describe("réservations HTTP", () => {
   it("GET /bookings ne montre pas la réservation de A après annulation de celle-ci", async () => {
     const bookings = new InMemoryBookingsRepository();
     const { app } = appFor(ownerId, bookings);
-    const created = await request(app).post("/bookings").send(slot).expect(201);
+    const created = await csrfPost(app, "/bookings").send(slot).expect(201);
 
     // Vérifier qu'elle est bien listée avant annulation
     const before = await request(app).get("/bookings").expect(200);
@@ -236,7 +239,7 @@ describe("réservations HTTP", () => {
   // H3 — contrat strict : champ inconnu dans le body de POST /bookings
   it("POST /bookings retourne 400 si le body contient un champ inconnu", async () => {
     const { app } = appFor(ownerId);
-    const res = await request(app).post("/bookings").send({ ...slot, foo: "bar" }).expect(400);
+    const res = await csrfPost(app, "/bookings").send({ ...slot, foo: "bar" }).expect(400);
     expect(res.body).toEqual({ error: { code: "validation_error", message: "Requete invalide" } });
   });
 
@@ -263,10 +266,10 @@ describe("réservations HTTP", () => {
       startsAt: `2027-06-01T${h}:00:00.000Z`,
       endsAt: `2027-06-01T${String(Number(h) + 1).padStart(2, "0")}:00:00.000Z`,
     }));
-    await request(app).post("/bookings").send(futureSlots[0]).expect(201);
-    await request(app).post("/bookings").send(futureSlots[1]).expect(201);
-    await request(app).post("/bookings").send(futureSlots[2]).expect(201);
-    const res = await request(app).post("/bookings").send(futureSlots[3]).expect(429);
+    await csrfPost(app, "/bookings").send(futureSlots[0]).expect(201);
+    await csrfPost(app, "/bookings").send(futureSlots[1]).expect(201);
+    await csrfPost(app, "/bookings").send(futureSlots[2]).expect(201);
+    const res = await csrfPost(app, "/bookings").send(futureSlots[3]).expect(429);
     expect(res.body).toEqual({
       error: { code: "too_many_requests", message: "Trop de requêtes" },
     });
@@ -283,14 +286,14 @@ function assertBookingShape(body: Record<string, unknown>): void {
 describe("réponses minimales — schéma Booking", () => {
   it("POST /bookings 201 : exactement les 8 clés du schéma Booking, sans champ interne", async () => {
     const { app } = appFor(ownerId);
-    const res = await request(app).post("/bookings").send(slot).expect(201);
+    const res = await csrfPost(app, "/bookings").send(slot).expect(201);
     assertBookingShape(res.body as Record<string, unknown>);
   });
 
   it("GET /bookings 200 : chaque réservation contient exactement les 8 clés du schéma Booking", async () => {
     const bookings = new InMemoryBookingsRepository();
     const { app } = appFor(ownerId, bookings);
-    await request(app).post("/bookings").send(slot).expect(201);
+    await csrfPost(app, "/bookings").send(slot).expect(201);
     const res = await request(app).get("/bookings").expect(200);
     expect(res.body).toHaveLength(1);
     for (const item of res.body as Record<string, unknown>[]) {
@@ -301,15 +304,14 @@ describe("réponses minimales — schéma Booking", () => {
   it("GET /bookings/:id 200 : exactement les 8 clés du schéma Booking, sans champ interne", async () => {
     const bookings = new InMemoryBookingsRepository();
     const { app } = appFor(ownerId, bookings);
-    const created = await request(app).post("/bookings").send(slot).expect(201);
+    const created = await csrfPost(app, "/bookings").send(slot).expect(201);
     const res = await request(app).get(`/bookings/${created.body.id as string}`).expect(200);
     assertBookingShape(res.body as Record<string, unknown>);
   });
 
   it("erreur 400 Zod : réponse contient uniquement error.code et error.message, sans issues ni stack trace", async () => {
     const { app } = appFor(ownerId);
-    const res = await request(app)
-      .post("/bookings")
+    const res = await csrfPost(app, "/bookings")
       .send({ ...slot, priceCents: 1 })
       .expect(400);
     // Structure de premier niveau : uniquement la clé "error"
@@ -348,7 +350,7 @@ describe("QR d'acces — GET /bookings/:id/qr", () => {
   async function appWithBooking(status: "pending" | "paid") {
     const bookings = new InMemoryBookingsRepository();
     const owner = createApp({ requireAuth: requireUser(ownerId), bookings });
-    const created = await request(owner).post("/bookings").send(slot).expect(201);
+    const created = await csrfPost(owner, "/bookings").send(slot).expect(201);
     if (status === "paid") {
       await bookings.markPaid(created.body.id);
     }

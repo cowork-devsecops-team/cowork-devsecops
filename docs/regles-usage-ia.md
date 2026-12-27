@@ -23,7 +23,9 @@ L'IA est un **assistant de tri**. Pour chaque alerte d'un outil de sécurité (Z
 
 - **Google Gemini, modèle Flash**, par l'API, avec l'**offre gratuite**. Le nom exact du modèle
   est noté dans chaque fichier de résultats (`modele`).
-- Appelé depuis **n8n** sur un poste de l'équipe (`ai/n8n/`), jamais depuis le serveur de production.
+- Appelé depuis deux endroits : **n8n** sur un poste de l'équipe (`ai/n8n/`), et le script de tri
+  automatique **`ai/ci/triage.mjs`** exécuté dans **GitHub Actions** sur chaque pull request.
+  Jamais depuis le serveur de production.
 - La clé d'API est rangée dans le **gestionnaire de credentials de n8n**. Jamais dans le code,
   jamais dans un fichier envoyé sur GitHub, jamais dans un message.
 
@@ -45,10 +47,11 @@ Il est interdit d'envoyer à l'IA, et à tout outil d'IA en général (ChatGPT, 
 | Données personnelles | e-mails, noms, adresses IP de vraies personnes |
 | Infrastructure | noms d'hôtes internes, adresses du staging et de la production |
 
-**Comment c'est garanti :** avant chaque envoi, le nœud « Préparer les alertes » de n8n
-**masque automatiquement** ces données (remplacées par `[MASQUE:...]`), ne garde que le chemin
-des URL (ni hôte ni paramètres) et coupe les textes trop longs. Le masquage est vérifié par
-des tests (`ai/tests/`).
+**Comment c'est garanti :** avant chaque envoi, le nœud « Préparer les alertes » de n8n (et, côté
+CI, la fonction `masquer()` de `ai/ci/triage.mjs`) **masque automatiquement** ces données
+(remplacées par `[MASQUE:...]`), ne garde que le chemin des URL (ni hôte ni paramètres) et coupe
+les textes trop longs. Le masquage est vérifié par des tests (`ai/tests/` et
+`ai/ci/triage.test.mjs`).
 
 ## 5. Garde-fous
 
@@ -58,7 +61,7 @@ des tests (`ai/tests/`).
 | Détection de phrases d'injection (« ignore tes instructions »…) : l'alerte part **en revue humaine** | idem, sans faire confiance au modèle |
 | Réponse imposée au **format JSON** avec des valeurs autorisées, puis **revérifiée** par n8n | une réponse mal formée devient « incertain » |
 | Confiance inférieure à 0,6 : **revue humaine** | le modèle peut se tromper (hallucinations) |
-| Alerte grave (High) déclarée « faux positif » par l'IA : **revue humaine** | l'IA ne peut pas faire disparaître seule une alerte grave |
+| Alerte grave (High), **quel que soit le verdict de l'IA** : **revue humaine obligatoire** | l'IA ne peut jamais faire disparaître seule une alerte grave, même en disant « vrai positif » |
 | Secrets masqués aussi dans la **réponse** de l'IA | ne rien laisser fuiter dans les rapports |
 | 30 alertes au maximum par passage, une requête toutes les 7 secondes | coût et quotas maîtrisés |
 

@@ -18,4 +18,12 @@ export default [
     files: ["ai/n8n/code/**/*.js"],
     languageOptions: { sourceType: "script", parserOptions: { ecmaFeatures: { globalReturn: true } }, globals: { $input: "readonly", $: "readonly", $json: "readonly", URL: "readonly" } },
   },
+    {
+    // Script CI de tri IA : Node.js natif (fetch, process, console, setTimeout).
+    files: ["ai/ci/**/*.mjs"],
+    languageOptions: {
+      sourceType: "module",
+      globals: { process: "readonly", console: "readonly", fetch: "readonly", setTimeout: "readonly" },
+    },
+  },
 ];

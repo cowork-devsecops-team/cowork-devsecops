@@ -44,11 +44,32 @@ export function Espaces({ onChoisir, onRetour, onSessionExpiree }: Props) {
         refreshControl={<RefreshControl refreshing={chargement} onRefresh={charger} />}
         ListEmptyComponent={chargement ? undefined : <Text style={styles.texteDiscret}>Aucun espace disponible.</Text>}
         renderItem={({ item }) => (
-          <Pressable style={styles.carte} onPress={() => onChoisir(item)} accessibilityRole="button">
-            <Text style={styles.texte}>{item.name}</Text>
-            <Text style={styles.texteDiscret}>
-              {libelleEspace(item.kind)} · {item.capacity} pers. · {formaterPrix(item.hourlyRateCents, item.currency)} / heure
-            </Text>
+          <Pressable style={styles.carteEspace} onPress={() => onChoisir(item)} accessibilityRole="button">
+            <View
+              style={[
+                styles.vignetteEspace,
+                item.kind === "meeting_room" ? styles.vignetteSalle : styles.vignettePoste,
+              ]}
+            />
+            <View style={styles.carteEspaceCorps}>
+              <View style={styles.carteEspaceEntete}>
+                <Text style={styles.etiquetteEspace}>{libelleEspace(item.kind).toUpperCase()}</Text>
+                <View style={styles.badgeCapacite}>
+                  <Text style={styles.texteBadgeCapacite}>
+                    {item.capacity} {item.capacity === 1 ? "pers." : "pers."}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.nomEspace}>{item.name}</Text>
+              <View style={styles.carteEspaceDiviseur} />
+              <View style={styles.carteEspacePied}>
+                <Text style={styles.prixEspace}>
+                  {formaterPrix(item.hourlyRateCents, item.currency)}
+                  <Text style={styles.prixEspaceUnite}> / heure</Text>
+                </Text>
+                <Text style={styles.flecheEspace}>→</Text>
+              </View>
+            </View>
           </Pressable>
         )}
         ListFooterComponent={

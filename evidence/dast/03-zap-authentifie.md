@@ -1,6 +1,7 @@
 ## Scan DAST authentifié — rôle D
 
 - 117 tests PASS, 0 FAIL, 2 WARN (risque faible).
+- 406 endpoints testés au total : 21 importés depuis `openapi.yaml` + le reste découvert par le spidering actif de ZAP (variantes de routes, requêtes de fuzzing générées automatiquement).
 - **Cookie No HttpOnly (`/auth/csrf`)** : faux positif. Ce cookie doit être lisible en JS pour la protection CSRF (double-soumission), c'est voulu.
 - **Timestamp Disclosure (`/auth/me`, `/metrics`)** : vrai mais mineur (juste une date exposée), pas de correction nécessaire.
 

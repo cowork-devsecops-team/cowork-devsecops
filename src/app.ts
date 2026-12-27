@@ -2,26 +2,26 @@ import express, { type RequestHandler } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
 import type { Logger } from "pino";
 import { config } from "./config";
-import { authRouter } from "./routes/auth";
+import { logger } from "./logger";
+import { createDefaultAuthRouter } from "./auth-default";
 import { healthRouter } from "./routes/health";
 import { createSpacesRouter } from "./routes/spaces";
 import { createBookingsRouter } from "./routes/bookings";
 import { createBookingPaymentsRouter, createPaymentWebhookRouter } from "./routes/payments";
-import { createBookingQrRouter, createQrVerificationRouter } from "./routes/qr";
-import { InMemoryBookingsRepository, type BookingsRepository } from "./repositories/bookings";
-import { InMemorySpacesRepository } from "./repositories/spaces";
-import { SqlitePaymentsRepository } from "./repositories/payments";
-import { createMetricsRouter, metricsMiddleware } from "./metrics";
-import { logger } from "./logger";
+import { createBookingQrRouter, createQrRouter } from "./routes/qr";
 import { requestLogger } from "./middleware/requestLogger";
+import { metricsMiddleware, createMetricsRouter } from "./metrics";
 import { notFound, errorHandler } from "./middleware/errors";
 import { requireCsrf } from "./middleware/requireCsrf";
-import { db } from "./db";
-import { createPaymentGateway, type PaymentGateway } from "./services/hyperswitch";
+import { InMemoryBookingsRepository, type BookingsRepository } from "./repositories/bookings";
+import { InMemorySpacesRepository, type SpacesRepository } from "./repositories/spaces";
+import { SqlitePaymentsRepository } from "./repositories/payments";
 import { InMemoryScanStore, type ScanStore } from "./services/qr";
+import { createPaymentGateway, type PaymentGateway } from "./services/hyperswitch";
+import { db } from "./db";
 
 // [FIX : intégration des services] Conserve l'injection utilisée par les tests et les routes réservées.
 export interface AppDependencies {
@@ -31,17 +31,25 @@ export interface AppDependencies {
   paymentGateway?: PaymentGateway;
   webhookSecret?: string;
   paymentReturnUrl?: string;
+  spaces?: SpacesRepository;
+  bookingRateLimit?: RateLimitRequestHandler;
   scanStore?: ScanStore;
+  requireManager?: RequestHandler;
+  qrVerifyRateLimit?: RateLimitRequestHandler;
+  qrNowSeconds?: () => number;
+  /** Router /auth injecté (PostgreSQL en production). Absent : repli SQLite différé (tests/dev). */
+  authRouter?: RequestHandler;
+  /** Logger pino injecté (tests, rôle D). Absent : logger par défaut du serveur. */
   logger?: Logger;
   rateLimitMax?: number;
 }
 
-// [SÉCURITÉ : middleware HTTP] Préserve CORS explicite, les journaux, les métriques et le proxy strict.
 export function createApp(deps: AppDependencies = {}) {
   const app = express();
   const bookings = deps.bookings ?? new InMemoryBookingsRepository();
+  const spaces = deps.spaces ?? new InMemorySpacesRepository();
+  const scanStore = deps.scanStore ?? new InMemoryScanStore();
   const payments = deps.payments ?? new SqlitePaymentsRepository(db);
-  const spaces = new InMemorySpacesRepository();
   const paymentGateway = deps.paymentGateway ?? createPaymentGateway({
     mode: config.paymentsMode,
     baseUrl: config.hyperswitchBaseUrl,
@@ -49,11 +57,12 @@ export function createApp(deps: AppDependencies = {}) {
     timeoutMs: config.hyperswitchTimeoutMs,
     nodeEnv: config.nodeEnv,
   });
-  const scanStore = deps.scanStore ?? new InMemoryScanStore();
   const requestLog = deps.logger ?? logger;
 
   app.set("trust proxy", config.trustProxy);
   app.disable("x-powered-by");
+
+  // En premier : même les requêtes refusées plus loin (CORS, 429) sont journalisées.
   app.use(requestLogger(requestLog));
   app.use(metricsMiddleware);
   app.use(helmet());
@@ -82,6 +91,8 @@ export function createApp(deps: AppDependencies = {}) {
   const generalLimit = deps.rateLimitMax ?? config.rateLimitMax;
   app.use(rateLimit({ windowMs: 60_000, limit: generalLimit, standardHeaders: true, legacyHeaders: false }));
 
+  // [FIX : paiements] Le routeur de paiement est monté avant le routeur générique de réservations
+  // afin que /:bookingId/payment ne soit pas capturé par une route générique.
   app.use("/bookings", createBookingPaymentsRouter({
     bookings,
     payments,
@@ -90,15 +101,26 @@ export function createApp(deps: AppDependencies = {}) {
     requireCsrf,
     returnUrl: deps.paymentReturnUrl ?? config.paymentsReturnUrl,
   }));
-
-  // [FIX : routes existantes] Monte santé, espaces, réservations, métriques et authentification.
-  app.use("/health", healthRouter);
-  app.use("/spaces", createSpacesRouter(spaces, bookings));
-  app.use("/bookings", createBookingsRouter({ bookings, spaces, requireAuth: deps.requireAuth }));
   app.use("/bookings", createBookingQrRouter({ bookings, requireAuth: deps.requireAuth }));
-  app.use("/qr", createQrVerificationRouter({ bookings, scans: scanStore, requireAuth: deps.requireAuth }));
+
+  // [FIX : routes existantes] Monte santé, métriques, espaces, réservations, QR et authentification.
+  app.use("/health", healthRouter);
   app.use("/metrics", createMetricsRouter(config.metricsToken));
-  app.use("/auth", authRouter);
+  app.use("/spaces", createSpacesRouter(spaces, bookings));
+  app.use("/bookings", createBookingsRouter({
+    bookings,
+    spaces,
+    requireAuth: deps.requireAuth,
+    rateLimit: deps.bookingRateLimit,
+  }));
+  app.use("/qr", createQrRouter({
+    scanStore,
+    requireAuth: deps.requireAuth,
+    requireManager: deps.requireManager,
+    rateLimit: deps.qrVerifyRateLimit,
+    nowSeconds: deps.qrNowSeconds,
+  }));
+  app.use("/auth", deps.authRouter ?? createDefaultAuthRouter());
 
   app.use(notFound);
   app.use(errorHandler);

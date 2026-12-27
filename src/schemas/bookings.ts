@@ -3,6 +3,9 @@ import { isBookableSlot } from "../services/slots";
 
 export const bookingParams = z.object({ bookingId: z.uuid() }).strict();
 
+/** Validation de la query string sur GET /bookings : aucun paramètre accepté. */
+export const emptyBookingsQuery = z.object({}).strict();
+
 export const createBookingBody = z.object({
   spaceId: z.uuid(),
   startsAt: z.iso.datetime({ offset: true }),

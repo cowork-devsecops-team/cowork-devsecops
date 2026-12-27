@@ -1,14 +1,19 @@
 import { Router, type Request, type RequestHandler, type Response } from "express";
+import rateLimit, { type RateLimitRequestHandler } from "express-rate-limit";
 import { z } from "zod";
 import { config } from "../config";
 import { AppError } from "../middleware/errors";
-import { requireRole } from "../middleware/requireRole";
 import type { BookingsRepository } from "../repositories/bookings";
 import { bookingParams } from "../schemas/bookings";
-import { verifyQr, signQr, type ScanStore } from "../services/qr";
+import { verifyQrBody } from "../schemas/qr";
+import { InMemoryScanStore, signQr, verifyQr, type ScanStore } from "../services/qr";
 
 function authenticationRequired(_req: Request, res: Response): void {
   res.status(401).json({ error: { code: "unauthorized", message: "Authentification requise" } });
+}
+
+function managerForbidden(_req: Request, res: Response): void {
+  res.status(403).json({ error: { code: "forbidden", message: "Acces refuse" } });
 }
 
 function currentUserId(req: Request): string {
@@ -45,33 +50,48 @@ export function createBookingQrRouter(options: {
   return router;
 }
 
-// [SÉCURITÉ : contrôle d'accès QR] Seul un manager authentifié peut vérifier et consommer un jeton.
-export function createQrVerificationRouter(options: {
-  bookings: BookingsRepository;
-  scans: ScanStore;
+export function createQrRouter(options: {
+  scanStore?: ScanStore;
   requireAuth?: RequestHandler;
-}) {
-  const router = Router();
+  requireManager?: RequestHandler;
+  rateLimit?: RateLimitRequestHandler;
+  nowSeconds?: () => number;
+} = {}) {
+  const scanStore = options.scanStore ?? new InMemoryScanStore();
   const requireAuth = options.requireAuth ?? authenticationRequired;
+  const requireManager = options.requireManager ?? managerForbidden;
+  const nowSeconds = options.nowSeconds ?? (() => Math.floor(Date.now() / 1000));
 
-  router.post("/verify", requireAuth, requireRole("manager"), async (req, res) => {
-    const body = z.strictObject({ token: z.string().min(1).max(4096) }).parse(req.body ?? {});
-    const result = verifyQr(body.token, config.qrSigningKey);
+  // Créé ici pour que chaque instance du router ait son propre MemoryStore.
+  const verifyRateLimit = options.rateLimit ?? rateLimit({
+    windowMs: 60_000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        error: { code: "too_many_requests", message: "Trop de requêtes" },
+      });
+    },
+  });
+
+  const router = Router();
+
+  router.post("/verify", verifyRateLimit, requireAuth, requireManager, async (req, res) => {
+    const { token } = verifyQrBody.parse(req.body);
+    const result = verifyQr(token, config.qrSigningKey, nowSeconds());
     if (!result.ok) {
-      res.status(200).json({ valid: false, reason: result.reason });
+      res.json({ valid: false, reason: result.reason });
       return;
     }
-
-    const booking = await options.bookings.findById(result.payload.bid);
-    if (!booking || booking.status !== "paid") {
-      res.status(200).json({ valid: false, reason: "malformed" });
+    // Anti-rejeu : marque le jeton uniquement après validation
+    // cryptographique et temporelle réussies.
+    const firstUse = await scanStore.markUsed(result.payload.jti, result.payload.bid);
+    if (!firstUse) {
+      res.json({ valid: false, reason: "already_used" });
       return;
     }
-    if (!(await options.scans.markUsed(result.payload.jti))) {
-      res.status(200).json({ valid: false, reason: "already_used" });
-      return;
-    }
-    res.status(200).json({ valid: true, bookingId: booking.id });
+    res.json({ valid: true, bookingId: result.payload.bid });
   });
 
   return router;

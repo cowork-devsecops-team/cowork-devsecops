@@ -17,6 +17,7 @@ tags:
   - name: Payments
     description: Responsable A
   - name: QR
+  - name: Metrics
 security:
   - sessionCookie: []
 paths:
@@ -32,9 +33,15 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [status]
+                additionalProperties: false
                 properties:
                   status: { type: string, example: ok }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
   /auth/register:
+    description: >
+      Contrat futur du Role A uniquement. Cette route n'est pas enregistree
+      dans createApp et n'est pas disponible dans le serveur actuel.
     post:
       tags: [Auth]
       summary: Creer un compte
@@ -64,6 +71,9 @@ paths:
         "403": { $ref: "#/components/responses/CsrfError" }
         "409": { $ref: "#/components/responses/Conflict" }
   /auth/login:
+    description: >
+      Contrat futur du Role A uniquement. Cette route n'est pas enregistree
+      dans createApp et n'est pas disponible dans le serveur actuel.
     post:
       tags: [Auth]
       summary: Se connecter
@@ -125,6 +135,30 @@ paths:
                 required: [csrfToken]
                 properties:
                   csrfToken: { type: string }
+  /auth/refresh:
+    description: >
+      Contrat futur du Role A uniquement. Cette route n'est pas enregistree
+      dans createApp et n'est pas disponible dans le serveur actuel.
+    post:
+      tags: [Auth]
+      summary: Renouveler les jetons (le jeton de rafraichissement est a usage unique)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        "200":
+          description: Nouveaux jetons
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TokenPair" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /auth/logout:
     post:
       tags: [Auth]
@@ -164,6 +198,9 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
   /spaces:
+    description: >
+      Dans l'implementation actuelle, cette route est publique. La politique
+      d'acces definitive reste en attente de confirmation du Role A.
     get:
       tags: [Spaces]
       summary: Lister les espaces disponibles (public, sans authentification)
@@ -179,7 +216,12 @@ paths:
                 type: array
                 items: { $ref: "#/components/schemas/Space" }
         "400": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
   /spaces/{spaceId}/availability:
+    description: >
+      Dans l'implementation actuelle, cette route est publique. La politique
+      d'acces definitive reste en attente de confirmation du Role A.
     get:
       tags: [Spaces]
       summary: Creneaux disponibles d'un espace pour un jour donne (public)
@@ -201,10 +243,33 @@ paths:
                 items: { $ref: "#/components/schemas/Slot" }
         "400": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
+  /metrics:
+    get:
+      tags: [Metrics]
+      summary: Exposer les metriques Prometheus
+      description: >
+        Le format est celui du registre Prometheus. Authorization Bearer est
+        verifie si METRICS_TOKEN est configure; ce jeton n'est pas un JWT.
+        METRICS_TOKEN est obligatoire en production.
+      security:
+        - metricsBearerAuth: []
+        - {}
+      responses:
+        "200":
+          description: Metriques Prometheus au format texte
+          content:
+            text/plain:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
   /bookings:
     get:
       tags: [Bookings]
       summary: Historique des reservations de l'utilisateur connecte
+      description: Aucun paramètre de requête n'est accepté; tout paramètre inconnu renvoie 400.
       responses:
         "200":
           description: Reservations de l'utilisateur uniquement
@@ -213,7 +278,10 @@ paths:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/Booking" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
     post:
       tags: [Bookings]
       summary: Creer une reservation (statut pending, prix calcule par le serveur)
@@ -232,10 +300,12 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: Creneau deja reserve
+          description: Creneau indisponible ou deja reserve
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
   /bookings/{bookingId}:
     get:
       tags: [Bookings]
@@ -251,7 +321,8 @@ paths:
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
-  # [OPENAPI] Le paiement utilise session cookie, CSRF synchronisé et Idempotency-Key.
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
   /bookings/{bookingId}/payment:
     post:
       tags: [Payments]
@@ -283,7 +354,7 @@ paths:
             schema: { $ref: "#/components/schemas/PaymentCreateRequest" }
       responses:
         "200":
-          description: Paiement en attente, créé ou repris de manière idempotente
+          description: Paiement traite
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Payment" }
@@ -291,7 +362,11 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/CsrfError" }
         "404": { $ref: "#/components/responses/NotFound" }
-        "409": { $ref: "#/components/responses/Conflict" }
+        "409":
+          description: Reservation deja payee ou annulee
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         "502": { $ref: "#/components/responses/PaymentProviderError" }
         "503": { $ref: "#/components/responses/PaymentProviderError" }
@@ -314,7 +389,7 @@ paths:
   /payments/webhook:
     post:
       tags: [Payments]
-      summary: Webhook Hyperswitch (signature HMAC verifiee sur le corps brut)
+      summary: Webhook Hyperswitch (signature HMAC-SHA512 verifiee sur le corps brut)
       security: []
       parameters:
         - name: X-Webhook-Signature-512
@@ -346,14 +421,16 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/QrToken" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "402":
           description: Paiement non confirme
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
-        "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
   /qr/verify:
     post:
       tags: [QR]
@@ -365,22 +442,34 @@ paths:
             schema:
               type: object
               required: [token]
+              additionalProperties: false
               properties:
-                token: { type: string }
+                token: { type: string, minLength: 1 }
       responses:
         "200":
           description: Resultat de la verification
           content:
             application/json:
               schema: { $ref: "#/components/schemas/QrVerification" }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        "500": { $ref: "#/components/responses/InternalServerError" }
 components:
   securitySchemes:
     sessionCookie:
       type: apiKey
       in: cookie
       name: cowork_session
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    metricsBearerAuth:
+      type: http
+      scheme: bearer
+      description: Jeton opaque METRICS_TOKEN, distinct d'un JWT utilisateur.
   parameters:
     SpaceId:
       name: spaceId
@@ -448,6 +537,8 @@ components:
             automatiquement par le serveur via Set-Cookie).
     Space:
       type: object
+      required: [id, name, kind, capacity, hourlyRateCents, currency]
+      additionalProperties: false
       example:
         id: 11111111-1111-4111-8111-111111111111
         name: Bureau Atlas
@@ -458,12 +549,19 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        kind: { type: string, enum: [desk, meeting_room] }
+        kind:
+          type: string
+          enum: [desk, meeting_room]
+          description: >
+            Mapping actuel derive de capacity (1 = desk, superieur a 1 =
+            meeting_room); cette convention reste en attente de confirmation du Role A.
         capacity: { type: integer }
         hourlyRateCents: { type: integer, example: 5000 }
-        currency: { type: string, example: MAD }
+        currency: { type: string, enum: [MAD], example: MAD }
     Slot:
       type: object
+      required: [startsAt, endsAt, available]
+      additionalProperties: false
       example:
         startsAt: "2026-12-15T09:00:00.000Z"
         endsAt: "2026-12-15T10:00:00.000Z"
@@ -490,6 +588,8 @@ components:
         endsAt: { type: string, format: date-time }
     Booking:
       type: object
+      required: [id, spaceId, userId, startsAt, endsAt, priceCents, currency, status]
+      additionalProperties: false
       example:
         id: 44444444-4444-4444-8444-444444444444
         spaceId: 11111111-1111-4111-8111-111111111111
@@ -506,7 +606,7 @@ components:
         startsAt: { type: string, format: date-time }
         endsAt: { type: string, format: date-time }
         priceCents: { type: integer }
-        currency: { type: string }
+        currency: { type: string, enum: [MAD] }
         status: { type: string, enum: [pending, paid, cancelled] }
     Payment:
       type: object
@@ -546,12 +646,16 @@ components:
                 status: { type: string, enum: [succeeded, failed] }
     QrToken:
       type: object
+      required: [token, validFrom, validUntil]
+      additionalProperties: false
       properties:
         token: { type: string, description: Jeton signe (HMAC) a encoder en QR code }
         validFrom: { type: string, format: date-time }
         validUntil: { type: string, format: date-time }
     QrVerification:
       type: object
+      required: [valid]
+      additionalProperties: false
       properties:
         valid: { type: boolean }
         reason:
@@ -591,7 +695,17 @@ components:
           schema: { $ref: "#/components/schemas/Error" }
     TooManyRequests:
       # [OPENAPI] Le login est limité par IP; le serveur retourne Retry-After et RateLimit-*.
-      description: Trop de requetes; attendre Retry-After avant un nouvel essai.
+      description: >
+        Trop de requetes; attendre Retry-After avant un nouvel essai.
+        Limite globale par adresse IP (100 requetes/minute); POST /bookings et
+        POST /qr/verify ont en plus une limite de 10 requetes/minute.
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+        text/html:
+          schema: { type: string }
+    InternalServerError:
+      description: Erreur interne; les details SQL et les donnees sensibles ne sont pas exposes.
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }

@@ -1,0 +1,86 @@
+﻿node.exe : FAIL tests/bookings.test.ts
+Au caractère Ligne:1 : 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (FAIL tests/bookings.test.ts:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+  ● réservations HTTP › laisse le propriétaire lire sa réservation et répond 404 aux autres
+
+    expected 404 "Not Found", got 200 "OK"
+
+    [0m [90m 135 |[39m     expect(own[33m.[39mbody)[33m.[39mtoEqual(created[33m.[39mbody)[33m;[39m
+     [90m 136 |[39m
+    [31m[1m>[22m[39m[90m 137 |[39m     [36mconst[39m hidden [33m=[39m [36mawait[39m request(other)[33m.[3
+9m[36mget[39m([32m`/bookings/${created.body.id}`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
+     [90m     |[39m                                                                             [31m[1m^[22m[39m
+     [90m 138 |[39m     [36mconst[39m missing [33m=[39m [36mawait[39m
+request(owner)[33m.[39m[36mget[39m([32m`/bookings/${missingId}`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
+     [90m 139 |[39m     expect(hidden[33m.[39mbody)[33m.[39mtoEqual(missing[33m.[39mbody)[33m;[39m
+     [90m 140 |[39m
+expect(hidden[33m.[39mbody[33m.[39merror[33m.[39mcode)[33m.[39mtoBe([32m"not_found"[39m)[33m;[39m[0m
+
+      at Object.<anonymous> (tests/bookings.test.ts:137:77)
+      ----
+      at Test._assertStatus (node_modules/supertest/lib/test.js:404:14)
+      at node_modules/supertest/lib/test.js:460:13
+      at Test._assertFunction (node_modules/supertest/lib/test.js:437:13)
+      at Test.assert (node_modules/supertest/lib/test.js:302:23)
+      at localAssert (node_modules/supertest/lib/test.js:220:38)
+      at Server.<anonymous> (node_modules/supertest/lib/test.js:227:13)
+
+  ● réservations HTTP › GET /bookings/{id} : UUID inexistant et UUID d'une autre réservation produisent la même
+réponse 404
+
+    expected 404 "Not Found", got 200 "OK"
+
+    [0m [90m 154 |[39m
+     [90m 155 |[39m     [90m// B : UUID valide qui existe mais appartient à A[39m
+    [31m[1m>[22m[39m[90m 156 |[39m     [36mconst[39m crossUser [33m=[39m [36mawait[39m request(otherApp)[3
+3m.[39m[36mget[39m([32m`/bookings/${created.body.id}`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
+     [90m     |[39m
+[31m[1m^[22m[39m
+     [90m 157 |[39m
+     [90m 158 |[39m     [90m// Les deux réponses sont byte-à-byte identiques[39m
+     [90m 159 |[39m     expect(notFound[33m.[39mbody)[33m.[39mtoEqual(crossUser[33m.[39mbody)[33m;[39m[0m
+
+      at Object.<anonymous> (tests/bookings.test.ts:156:83)
+      ----
+      at Test._assertStatus (node_modules/supertest/lib/test.js:404:14)
+      at node_modules/supertest/lib/test.js:460:13
+      at Test._assertFunction (node_modules/supertest/lib/test.js:437:13)
+      at Test.assert (node_modules/supertest/lib/test.js:302:23)
+      at localAssert (node_modules/supertest/lib/test.js:220:38)
+      at Server.<anonymous> (node_modules/supertest/lib/test.js:227:13)
+
+  ● QR d'acces — GET /bookings/:id/qr › repond 404 identique a un autre utilisateur (IDOR masque)
+
+    expected 404 "Not Found", got 200 "OK"
+
+    [0m [90m 377 |[39m     [36mconst[39m { bookings[33m,[39m owner[33m,[39m bookingId } [33m=[39m
+[36mawait[39m appWithBooking([32m"paid"[39m)[33m;[39m
+     [90m 378 |[39m     [36mconst[39m other [33m=[39m createApp({ requireAuth[33m:[39m
+requireUser(otherId)[33m,[39m bookings })[33m;[39m
+    [31m[1m>[22m[39m[90m 379 |[39m     [36mconst[39m idor [33m=[39m [36mawait[39m request(other)[33m.[39m
+[36mget[39m([32m`/bookings/${bookingId}/qr`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
+     [90m     |[39m                                                                        [31m[1m^[22m[39m
+     [90m 380 |[39m     [36mconst[39m missing [33m=[39m [36mawait[39m request(owner)[33m.[39m[36mget[39m([
+32m`/bookings/${unknownUuid}/qr`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
+     [90m 381 |[39m     expect(idor[33m.[39mbody)[33m.[39mtoEqual(missing[33m.[39mbody)[33m;[39m
+     [90m 382 |[39m
+expect(idor[33m.[39mbody[33m.[39merror[33m.[39mcode)[33m.[39mtoBe([32m"not_found"[39m)[33m;[39m[0m
+
+      at Object.<anonymous> (tests/bookings.test.ts:379:72)
+      ----
+      at Test._assertStatus (node_modules/supertest/lib/test.js:404:14)
+      at node_modules/supertest/lib/test.js:460:13
+      at Test._assertFunction (node_modules/supertest/lib/test.js:437:13)
+      at Test.assert (node_modules/supertest/lib/test.js:302:23)
+      at localAssert (node_modules/supertest/lib/test.js:220:38)
+      at Server.<anonymous> (node_modules/supertest/lib/test.js:227:13)
+
+Test Suites: 1 failed, 1 total
+Tests:       3 failed, 28 passed, 31 total
+Snapshots:   0 total
+Time:        3.088 s, estimated 5 s
+Ran all test suites matching tests/bookings.test.ts.

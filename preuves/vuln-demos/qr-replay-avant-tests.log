@@ -1,0 +1,39 @@
+Scenario: QR replay before correction
+Isolated commit tested: 2c7ae4ae727dd462f370605618c6f6ca66c688d4
+Commande : npm test -- --runTestsByPath tests/qr-route.test.ts
+Code de sortie attendu (tests rouges) : 1
+
+
+> cowork-api@0.1.0 test
+> jest --runInBand --runTestsByPath tests/qr-route.test.ts
+
+FAIL tests/qr-route.test.ts
+  ● POST /qr/verify — verification du token › accepte le premier scan puis refuse le replay sur la meme application
+
+    expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 2
+    + Received  + 2
+
+      Object {
+    -   "reason": "already_used",
+    -   "valid": false,
+    +   "bookingId": "44444444-4444-4444-8444-444444444444",
+    +   "valid": true,
+      }
+
+      111 |     expect(Object.keys(first.body).sort()).toEqual(["bookingId", "valid"]);
+      112 |     const replay = await request(app).post("/qr/verify").send({ token }).expect(200);
+    > 113 |     expect(replay.body).toEqual({ valid: false, reason: "already_used" });
+          |                         ^
+      114 |     expect(Object.keys(replay.body).sort()).toEqual(["reason", "valid"]);
+      115 |   });
+      116 | });
+
+      at Object.<anonymous> (tests/qr-route.test.ts:113:25)
+
+Test Suites: 1 failed, 1 total
+Tests:       1 failed, 11 passed, 12 total
+Snapshots:   0 total
+Time:        2.707 s, estimated 6 s
+Ran all test suites within paths "tests/qr-route.test.ts".

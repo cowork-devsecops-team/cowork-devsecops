@@ -10,6 +10,7 @@
 import { Pool } from "pg";
 import * as fs from "node:fs";
 import { isValidPemCertificateBundle } from "./pem-ca";
+import { logger } from "./logger";
 
 /** Paramètres de configuration dont le Pool dépend. */
 export interface PoolConfigInput {
@@ -82,5 +83,12 @@ export function poolOptions(cfg: PoolConfigInput): PoolOptions | null {
  */
 export function createPool(cfg: PoolConfigInput): Pool | undefined {
   const options = poolOptions(cfg);
-  return options ? new Pool(options) : undefined;
+  if (!options) return undefined;
+  const pool = new Pool(options);
+  // Un client inactif peut échouer (coupure réseau, redémarrage de la base).
+  // Sans écouteur, l'erreur émise par le Pool peut arrêter le processus.
+  pool.on("error", (err: Error) => {
+    logger.error({ message: err.message }, "pg_pool_idle_client_error");
+  });
+  return pool;
 }

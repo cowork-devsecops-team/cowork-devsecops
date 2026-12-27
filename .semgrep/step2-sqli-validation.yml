@@ -1,0 +1,120 @@
+rules:
+  # [SÉCURITÉ : SQL construit à partir de données HTTP]
+  # [REMÉDIATION - ÉTAPE 2] Paramétrer les valeurs avec ? et fournir les valeurs à run/get/all séparément.
+  - id: cowork.step2.http-tainted-sql
+    mode: taint
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Une donnée HTTP atteint la chaîne SQL de prepare/exec. Utilisez une requête fixe avec
+      placeholders SQLite et passez les données à run/get/all comme paramètres.
+    pattern-sources:
+      - pattern-either:
+          - pattern: $REQ.body
+          - pattern: $REQ.query
+          - pattern: $REQ.params
+          - pattern: $REQ.headers
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB.prepare($QUERY)
+              - pattern: $DB.exec($QUERY)
+          - focus-metavariable: $QUERY
+    metadata:
+      stage: 2
+      category: sqli
+      owasp: A03:2021
+      cwe: CWE-89
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : aucune interpolation SQL]
+  # [REMÉDIATION - ÉTAPE 2] N'interpoler ni concaténer de données dans prepare/exec, même dans un helper.
+  - id: cowork.step2.dynamic-sql-construction
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Requête SQL construite par concaténation, concat() ou interpolation de template. Gardez
+      le SQL constant et utilisez des placeholders paramétrés.
+    pattern-either:
+      - pattern: $DB.prepare($LEFT + $RIGHT)
+      - pattern: $DB.exec($LEFT + $RIGHT)
+      - pattern: $DB.prepare($BASE.concat(...))
+      - pattern: $DB.exec($BASE.concat(...))
+      - pattern: $DB.prepare(`...${$VALUE}...`)
+      - pattern: $DB.exec(`...${$VALUE}...`)
+    metadata:
+      stage: 2
+      category: sqli
+      owasp: A03:2021
+      cwe: CWE-89
+      confidence: HIGH
+      impact: HIGH
+      likelihood: HIGH
+
+  # [SÉCURITÉ : rejet des propriétés inattendues]
+  # [REMÉDIATION - ÉTAPE 2] Employer z.strictObject pour les entrées des routes d'authentification.
+  - id: cowork.step2-auth-zod-nonstrict-object
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: >-
+      Un schéma d'entrée d'auth utilise z.object et peut accepter des propriétés inattendues.
+      Préférez z.strictObject afin de rejeter explicitement les champs supplémentaires.
+    patterns:
+      - pattern: z.object({...})
+      - pattern-inside: |
+          const $SCHEMA = z.object({...})
+      - metavariable-regex:
+          metavariable: $SCHEMA
+          regex: '(?i).*(auth|login|register).*'
+    metadata:
+      stage: 2
+      category: input-validation
+      owasp: A04:2021
+      cwe: CWE-915
+      confidence: MEDIUM
+      impact: MEDIUM
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : politique de mot de passe à l'inscription]
+  # [REMÉDIATION - ÉTAPE 2] Exiger au moins 12 caractères dans le schéma registerSchema.
+  - id: cowork.step2.short-registration-password
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      Le champ password du schéma d'inscription impose moins de 12 caractères. Augmentez la
+      borne minimale à 12 au minimum et conservez une borne maximale raisonnable.
+    pattern-regex: '(?s)registerSchema[\s\S]{0,1200}password\s*:\s*z\.string\([^)]*\)\.min\((?:[0-9]|1[01])\s*(?:,|\))'
+    metadata:
+      stage: 2
+      category: authentication
+      owasp: A07:2021
+      cwe: CWE-521
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM
+
+  # [SÉCURITÉ : affectation de masse bloquée]
+  # [REMÉDIATION - ÉTAPE 2] Valider les propriétés autorisées avant DB et ne jamais transmettre req.body brut.
+  - id: cowork.step2-request-body-mass-assignment
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: >-
+      req.body est transmis sans filtrage à une opération DB ou à un objet de mise à jour. Parsez
+      avec un schéma strict et copiez uniquement les propriétés autorisées.
+    pattern-either:
+      - pattern: $STMT.run(req.body)
+      - pattern: $STMT.get(req.body)
+      - pattern: $STMT.all(req.body)
+      - pattern: $TARGET = { ..., ...req.body, ... }
+      - pattern: Object.assign($TARGET, req.body)
+      - pattern: $TARGET.update(req.body)
+    metadata:
+      stage: 2
+      category: mass-assignment
+      owasp: A08:2021
+      cwe: CWE-915
+      confidence: HIGH
+      impact: HIGH
+      likelihood: MEDIUM

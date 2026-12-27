@@ -27,6 +27,10 @@ variable "region" {
 
 # Cle KMS du projet : secrets, depot d'images (rotation annuelle automatique)
 resource "aws_kms_key" "cowork" {
+  lifecycle {
+    prevent_destroy = true
+  }
+
   description             = "Cle CoWork : secrets et depot d'images"
   enable_key_rotation     = true
   deletion_window_in_days = 7
@@ -63,5 +67,11 @@ resource "aws_secretsmanager_secret" "app_db_password" {
 
 resource "aws_secretsmanager_secret" "qr_signing_key" {
   name       = "cowork/qr-signing-key"
+  kms_key_id = aws_kms_key.cowork.arn
+}
+
+# Secret de protection des metriques en production
+resource "aws_secretsmanager_secret" "metrics_token" {
+  name       = "cowork/metrics-token"
   kms_key_id = aws_kms_key.cowork.arn
 }

@@ -1,0 +1,26 @@
+
+    ○
+    │╲
+    │ ○
+    ○ ░
+    ░    gitleaks
+
+Finding:     ...CODED_JWT_SECRET = '[1;3;mREDACTED[0m'
+Secret:      [1;3;mREDACTED[0m
+RuleID:      stripe-access-token
+Entropy:     4.733714
+File:        src/middleware/requireAuth.ts
+Line:        5
+Fingerprint: src/middleware/requireAuth.ts:stripe-access-token:5
+
+[90m11:43AM[0m [32mINF[0m [1mscanned ~53470 bytes (53.47 KB) in 255ms[0m
+[90m11:43AM[0m [33mWRN[0m [1mleaks found: 1[0m
+
+    ○
+    │╲
+    │ ○
+    ○ ░
+    ░    gitleaks
+
+[90m4:42PM[0m [32mINF[0m [1mscanned ~67682 bytes (67.68 KB) in 372ms[0m
+[90m4:42PM[0m [32mINF[0m [1mno leaks found[0m

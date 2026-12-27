@@ -1,0 +1,18 @@
+// [OBSERVABILITÉ : collecte locale] Alloy lit uniquement le JSONL d'audit versionné.
+loki.source.file "cowork_auth" {
+  targets = [
+    {
+      __path__ = "/var/log/cowork/auth-audit.jsonl",
+      job      = "cowork-auth",
+      service  = "cowork-api",
+    },
+  ]
+  forward_to = [loki.write.local.receiver]
+}
+
+// [OBSERVABILITÉ : transport Loki] Envoi des lignes JSON sans extraction de labels à cardinalité élevée.
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

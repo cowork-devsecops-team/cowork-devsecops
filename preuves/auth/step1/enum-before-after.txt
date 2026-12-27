@@ -1,0 +1,15 @@
+=== AVANT (vuln/step1-hardcoded-secret) - 2026-12-19T14:44:33Z ===
+--- 1. Email inexistant ---
+{"error":"Aucun compte trouvé avec cet email"}
+HTTP 401
+--- 2. Email existant, mauvais mot de passe ---
+{"error":"Mot de passe incorrect pour cet utilisateur"}
+HTTP 401
+
+=== APRES (feat/auth) - 2026-12-19T16:40:53Z ===
+--- 1. Email inexistant ---
+{"error":"Identifiants invalides"}
+HTTP 401
+--- 2. Email existant, mauvais mot de passe ---
+{"error":"Identifiants invalides"}
+HTTP 401

@@ -1,0 +1,118 @@
+# [OBSERVABILITÉ : alertes] Seuils LogQL par IP sur une fenêtre de cinq minutes.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: authentication-abuse
+    folder: Security
+    interval: 1m
+    rules:
+      - uid: auth_failed_burst_ip
+        title: Rafale d'échecs de connexion par IP
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              datasource:
+                type: loki
+                uid: loki
+              editorMode: code
+              expr: >-
+                sum by (ip) (count_over_time({service="cowork-api",job="cowork-auth"}
+                | json | event="AUTH_FAILED" [5m]))
+              queryType: instant
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: [5]
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: $A >= 5
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: math
+        noDataState: OK
+        execErrState: Error
+        for: 1m
+        annotations:
+          summary: Au moins cinq échecs d'authentification sur cinq minutes pour une IP.
+        labels:
+          severity: warning
+          service: cowork-api
+
+      - uid: auth_rate_limited_ip
+        title: Tentatives de connexion bloquées
+        condition: B
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: loki
+            model:
+              datasource:
+                type: loki
+                uid: loki
+              editorMode: code
+              expr: >-
+                sum by (ip) (count_over_time({service="cowork-api",job="cowork-auth"}
+                | json | event="AUTH_RATE_LIMITED" [5m]))
+              queryType: instant
+              refId: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+          - refId: B
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: [0]
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params: [A]
+                  reducer:
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: $A >= 1
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: B
+              type: math
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        annotations:
+          summary: Une requête de connexion a été refusée par le limiteur.
+        labels:
+          severity: warning
+          service: cowork-api

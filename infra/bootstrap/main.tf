@@ -16,6 +16,10 @@ data "aws_caller_identity" "current" {}
 
 # Cle KMS dediee a l'etat Terraform
 resource "aws_kms_key" "state" {
+  lifecycle {
+    prevent_destroy = true
+  }
+
   description             = "Cle KMS de l'etat Terraform CoWork"
   enable_key_rotation     = true
   deletion_window_in_days = 7
@@ -23,6 +27,10 @@ resource "aws_kms_key" "state" {
 
 # Bucket de l'etat : versionne, chiffre, jamais public
 resource "aws_s3_bucket" "state" {
+  lifecycle {
+    prevent_destroy = true
+  }
+
   bucket = "cowork-tfstate-${data.aws_caller_identity.current.account_id}"
 }
 

@@ -45,6 +45,17 @@ describe("logger JSON : donnees sensibles", () => {
     expect(out).not.toContain("4242424242424242");
     expect(out).toContain("[MASQUE]");
   });
+
+  // [TEST : audit sans secrets] Les secrets de session et de configuration restent masqués.
+  it("masque cookie, CSRF, clés de signature et Authorization", () => {
+    const c = capture();
+    c.log.info({ cookie: "cookie-secret", csrf: "csrf-secret", jwtSecret: "jwt-secret", qrSigningKey: "qr-secret", authorization: "Bearer test" }, "audit-test");
+    const raw = c.raw();
+    for (const value of ["cookie-secret", "csrf-secret", "jwt-secret", "qr-secret", "Bearer test"]) {
+      expect(raw).not.toContain(value);
+    }
+    expect(raw.match(/\[MASQUE\]/g)?.length).toBeGreaterThanOrEqual(5);
+  });
 });
 
 describe("logger JSON : evenements d'audit", () => {

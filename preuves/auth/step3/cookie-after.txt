@@ -1,0 +1,33 @@
+HTTP/1.1 200 OK
+Content-Security-Policy: default-src 'self';base-uri 'self';font-src 'self' https: data:;form-action 'self';frame-ancestors 'self';img-src 'self' data:;object-src 'none';script-src 'self';script-src-attr 'none';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+Origin-Agent-Cluster: ?1
+Referrer-Policy: no-referrer
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-DNS-Prefetch-Control: off
+X-Download-Options: noopen
+X-Frame-Options: SAMEORIGIN
+X-Permitted-Cross-Domain-Policies: none
+X-XSS-Protection: 0
+X-Request-Id: f9613066-e609-4ff0-9da4-b1fb65f8c213
+Vary: Origin
+Access-Control-Allow-Credentials: true
+Set-Cookie: cowork_session=<REDACTED_JWT>; Max-Age=3600; Path=/; Expires=Thu, 24 Dec 2026 11:34:59 GMT; HttpOnly; Secure; SameSite=Strict
+Set-Cookie: cowork_csrf=<REDACTED_CSRF>; Max-Age=3600; Path=/; Expires=Thu, 24 Dec 2026 11:34:59 GMT; Secure; SameSite=Strict
+Content-Type: application/json; charset=utf-8
+Content-Length: 193
+ETag: W/"c1-GBuMWy4yTmVHt4NcRRoyLNWtI0g"
+Date: Thu, 24 Dec 2026 10:34:59 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"user":{"id":"855bb3c6-66e9-4234-aa7e-4eb02fe5e2ba","email":"test@cowork.ma","name":"Compte Demo","role":"user"},"csrfToken":"<REDACTED_CSRF>"}{"id":"855bb3c6-66e9-4234-aa7e-4eb02fe5e2ba","email":"test@cowork.ma","name":"Compte Demo","role":"user"}
+HTTP 200
+{"error":{"code":"csrf_invalid","message":"Token CSRF invalide ou manquant"}}
+HTTP 403
+{"id":"855bb3c6-66e9-4234-aa7e-4eb02fe5e2ba","email":"test@cowork.ma","name":"Compte Demo","role":"user"}
+HTTP 200
+{"error":{"code":"csrf_invalid","message":"Token CSRF invalide ou manquant"}}
+HTTP 403

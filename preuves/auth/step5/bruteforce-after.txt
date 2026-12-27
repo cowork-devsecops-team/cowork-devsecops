@@ -1,0 +1,33 @@
+Simulation APRÈS — 25 POST locaux, adresse de test inconnue; mots de passe omis.
+Début UTC: 2026-12-24T21:01:18.512Z
+Window/max: 900000 ms / 5 tentatives par IP; TRUST_PROXY=false.
+Tentatives: 25; durée: 1090 ms; débit: 22.94 req/s
+Codes HTTP: {"401":5,"429":20}
+Retry-After sur les 429: 20/20; RateLimit-* sur les 429: 20/20
+X-Forwarded-For varié sur chaque requête; trust proxy=false maintient la clé IP socket.
+No | Horodatage UTC | HTTP | ms | Retry-After | Limit | Remaining | Reset | code/message
+01 | 2026-12-24T21:01:18.512Z | 401 | 334 | - | 5 | 4 | 900 | invalid_credentials / Identifiants invalides
+02 | 2026-12-24T21:01:18.847Z | 401 | 196 | - | 5 | 3 | 900 | invalid_credentials / Identifiants invalides
+03 | 2026-12-24T21:01:19.043Z | 401 | 151 | - | 5 | 2 | 900 | invalid_credentials / Identifiants invalides
+04 | 2026-12-24T21:01:19.194Z | 401 | 155 | - | 5 | 1 | 900 | invalid_credentials / Identifiants invalides
+05 | 2026-12-24T21:01:19.349Z | 401 | 160 | - | 5 | 0 | 900 | invalid_credentials / Identifiants invalides
+06 | 2026-12-24T21:01:19.510Z | 429 | 6 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+07 | 2026-12-24T21:01:19.516Z | 429 | 10 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+08 | 2026-12-24T21:01:19.526Z | 429 | 7 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+09 | 2026-12-24T21:01:19.533Z | 429 | 7 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+10 | 2026-12-24T21:01:19.540Z | 429 | 5 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+11 | 2026-12-24T21:01:19.545Z | 429 | 5 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+12 | 2026-12-24T21:01:19.550Z | 429 | 3 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+13 | 2026-12-24T21:01:19.553Z | 429 | 4 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+14 | 2026-12-24T21:01:19.557Z | 429 | 4 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+15 | 2026-12-24T21:01:19.561Z | 429 | 4 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+16 | 2026-12-24T21:01:19.565Z | 429 | 4 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+17 | 2026-12-24T21:01:19.569Z | 429 | 4 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+18 | 2026-12-24T21:01:19.573Z | 429 | 6 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+19 | 2026-12-24T21:01:19.579Z | 429 | 3 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+20 | 2026-12-24T21:01:19.582Z | 429 | 3 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+21 | 2026-12-24T21:01:19.586Z | 429 | 3 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+22 | 2026-12-24T21:01:19.589Z | 429 | 4 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+23 | 2026-12-24T21:01:19.593Z | 429 | 3 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+24 | 2026-12-24T21:01:19.596Z | 429 | 3 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.
+25 | 2026-12-24T21:01:19.599Z | 429 | 3 | 900 | 5 | 0 | 900 | rate_limited / Trop de tentatives de connexion. Réessayez plus tard.

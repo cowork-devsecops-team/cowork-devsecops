@@ -1,0 +1,40 @@
+{
+  "uid": "cowork-auth-security",
+  "title": "CoWork — sécurité des connexions",
+  "tags": ["security", "auth"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Événements d'authentification par type",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (event) (count_over_time({service=\"cowork-api\",job=\"cowork-auth\"} | json | event=~\"AUTH_FAILED|AUTH_RATE_LIMITED|AUTH_SUCCESS\" [5m]))",
+          "queryType": "range"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Derniers événements d'authentification",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 9 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "{service=\"cowork-api\",job=\"cowork-auth\"} | json | event=~\"AUTH_FAILED|AUTH_RATE_LIMITED|AUTH_SUCCESS\"",
+          "queryType": "range"
+        }
+      ]
+    }
+  ],
+  "time": { "from": "now-1h", "to": "now" }
+}

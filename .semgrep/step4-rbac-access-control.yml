@@ -1,0 +1,42 @@
+rules:
+  # [SÉCURITÉ : rôle contrôlé côté serveur] Interdit d'utiliser directement le rôle reçu par requête.
+  - id: cowork.step4-request-role-used-as-authority
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Le rôle d'autorisation ne doit pas provenir du payload ou des en-têtes client.
+    pattern-either:
+      - pattern: >-
+          $DB.run(..., $REQ.body.role, ...)
+      - pattern: >-
+          $JWT.sign({ ..., role: $REQ.body.role, ... }, ...)
+      - pattern: >-
+          $REQ.headers["x-role"]
+    metadata:
+      stage: 4
+      owasp: A01:2021
+      cwe: CWE-862
+
+  # [SÉCURITÉ : stockage local] Interdit de persister une autorité RBAC dans le navigateur.
+  - id: cowork.step4-client-role-storage
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: Ne stockez pas le rôle ou isAdmin dans le stockage navigateur.
+    pattern-regex: >-
+      (?i)(localStorage|sessionStorage)\.setItem\s*\(\s*["'](?:role|isAdmin|permissions)["']
+    metadata:
+      stage: 4
+      owasp: A01:2021
+      cwe: CWE-602
+
+  # [SÉCURITÉ : comparaison stricte des rôles] Refuse les comparaisons permissives.
+  - id: cowork.step4-permissive-role-check
+    languages: [javascript, typescript]
+    severity: WARNING
+    message: Comparez les rôles avec une égalité stricte et une liste explicite d'autorisations.
+    pattern-either:
+      - pattern: $REQ.userRole == $ROLE
+      - pattern: $REQ.userRole != $ROLE
+    metadata:
+      stage: 4
+      owasp: A01:2021
+      cwe: CWE-863

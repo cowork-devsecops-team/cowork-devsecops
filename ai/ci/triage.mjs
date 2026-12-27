@@ -54,7 +54,12 @@ function masquer(valeur) {
   s = s.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[MASQUE:EMAIL]");
   s = s.replace(/\b\d(?:[ -]?\d){12,18}\b/g, (m) => (luhnValide(m.replace(/\D/g, "")) ? "[MASQUE:NUMERO_CARTE]" : m));
   s = s.replace(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, "[MASQUE:IP]");
-  s = s.replace(/\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}\b/g, "[MASQUE:IP]");
+  s = s.replace(/\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b/g, "[MASQUE:IP]"); // IPv6 complet (8 groupes, sans "::")
+  // IPv6 abrege (notation "::"), ex: 2001:db8::1, fe80::1, ::1
+  s = s.replace(
+    /(?:[0-9A-Fa-f]{1,4}:){1,7}:(?![:0-9A-Fa-f])|(?:[0-9A-Fa-f]{1,4}:){1,6}:[0-9A-Fa-f]{1,4}|(?:[0-9A-Fa-f]{1,4}:){1,5}(?::[0-9A-Fa-f]{1,4}){1,2}|(?:[0-9A-Fa-f]{1,4}:){1,4}(?::[0-9A-Fa-f]{1,4}){1,3}|(?:[0-9A-Fa-f]{1,4}:){1,3}(?::[0-9A-Fa-f]{1,4}){1,4}|(?:[0-9A-Fa-f]{1,4}:){1,2}(?::[0-9A-Fa-f]{1,4}){1,5}|[0-9A-Fa-f]{1,4}:(?::[0-9A-Fa-f]{1,4}){1,6}|:(?:(?::[0-9A-Fa-f]{1,4}){1,7}|:)/g,
+    "[MASQUE:IP]",
+  );
   s = s.replace(/</g, "\u2039").replace(/>/g, "\u203a");
   return s;
 }
@@ -245,12 +250,8 @@ function valider(alerte, suspicionInjection, reponse) {
   if (avis && avis.confiance < CONFIANCE_MIN) raisons.push(`confiance < ${CONFIANCE_MIN}`);
   if (suspicionInjection) raisons.push("suspicion d'injection de prompt dans l'alerte");
   const grave = Number(alerte.poids ?? 0) >= 3;
-  if (avis && grave && avis.verdict === "faux_positif_probable") {
-    raisons.push("alerte grave declaree faux positif : decision humaine obligatoire");
-  }
-  const PRIORITES_BASSES = ["basse", "info"];
-  if (avis && grave && PRIORITES_BASSES.includes(avis.priorite)) {
-    raisons.push("alerte grave mais priorite sous-evaluee par le modele : decision humaine obligatoire");
+  if (grave) {
+    raisons.push("alerte grave (poids >= 3) : revue humaine obligatoire, quel que soit le verdict du modele");
   }
 
   return {
@@ -271,6 +272,23 @@ function valider(alerte, suspicionInjection, reponse) {
   };
 }
 
+// Toujours la meme forme de synthese (meme vide), pour que le resume CI et les
+// lecteurs en aval (r.nb_alertes, r.a_revoir_par_un_humain, ...) n'aient jamais a deviner.
+function syntheseVide(raison, erreur) {
+  return {
+    genere_le: new Date().toISOString(),
+    modele: MODELE,
+    ignore: Boolean(raison),
+    raison,
+    erreur,
+    nb_alertes: 0,
+    par_verdict: { vrai_positif_probable: 0, faux_positif_probable: 0, incertain: 0 },
+    a_revoir_par_un_humain: 0,
+    reponses_invalides: 0,
+    resultats: [],
+  };
+}
+
 // ---------- Programme principal ----------
 async function main() {
   const cle = process.env.GEMINI_API_KEY;
@@ -280,7 +298,7 @@ async function main() {
     console.log("GEMINI_API_KEY absent : job IA ignore (non bloquant).");
     fs.writeFileSync(
       path.join(DOSSIER_RESULTATS, "triage.json"),
-      JSON.stringify({ genere_le: new Date().toISOString(), ignore: true, raison: "GEMINI_API_KEY absent" }, null, 2),
+      JSON.stringify(syntheseVide("GEMINI_API_KEY absent"), null, 2),
     );
     return;
   }
@@ -289,7 +307,7 @@ async function main() {
     console.log(`Dossier ${DOSSIER_RAPPORTS} absent : aucun rapport a trier.`);
     fs.writeFileSync(
       path.join(DOSSIER_RESULTATS, "triage.json"),
-      JSON.stringify({ genere_le: new Date().toISOString(), ignore: true, raison: "aucun rapport trouve" }, null, 2),
+      JSON.stringify(syntheseVide("aucun rapport trouve"), null, 2),
     );
     return;
   }
@@ -339,16 +357,24 @@ async function main() {
   console.log(`Ecrit : ${path.join(DOSSIER_RESULTATS, "triage.json")}`);
 }
 
-main().catch((e) => {
-  // Le job IA ne doit jamais faire echouer la pipeline : on log et on sort proprement.
-  console.log("Erreur non bloquante dans le job IA :", e?.message ?? e);
-  try {
-    fs.mkdirSync(DOSSIER_RESULTATS, { recursive: true });
-    fs.writeFileSync(
-      path.join(DOSSIER_RESULTATS, "triage.json"),
-      JSON.stringify({ genere_le: new Date().toISOString(), erreur: masquer(String(e?.message ?? e)) }, null, 2),
-    );
-  } catch {
-    // rien de plus a faire
-  }
-});
+export { masquer, valider };
+
+// N'execute main() que si ce fichier est lance directement (node ai/ci/triage.mjs),
+// jamais quand il est importe (ex: par un test unitaire) pour eviter des appels
+// reseau ou des ecritures de fichiers non voulus a l'import.
+const estExecuteDirectement = import.meta.url === `file://${process.argv[1]}`;
+if (estExecuteDirectement) {
+  main().catch((e) => {
+    // Le job IA ne doit jamais faire echouer la pipeline : on log et on sort proprement.
+    console.log("Erreur non bloquante dans le job IA :", e?.message ?? e);
+    try {
+      fs.mkdirSync(DOSSIER_RESULTATS, { recursive: true });
+      fs.writeFileSync(
+        path.join(DOSSIER_RESULTATS, "triage.json"),
+        JSON.stringify(syntheseVide(undefined, masquer(String(e?.message ?? e))), null, 2),
+      );
+    } catch {
+      // rien de plus a faire
+    }
+  });
+}

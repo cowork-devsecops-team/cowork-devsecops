@@ -10,6 +10,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const DOSSIER_RAPPORTS = process.argv[2] || "ai/n8n/rapports";
 const DOSSIER_RESULTATS = "resultats";
@@ -362,7 +363,7 @@ export { masquer, valider };
 // N'execute main() que si ce fichier est lance directement (node ai/ci/triage.mjs),
 // jamais quand il est importe (ex: par un test unitaire) pour eviter des appels
 // reseau ou des ecritures de fichiers non voulus a l'import.
-const estExecuteDirectement = import.meta.url === `file://${process.argv[1]}`;
+const estExecuteDirectement = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (estExecuteDirectement) {
   main().catch((e) => {
     // Le job IA ne doit jamais faire echouer la pipeline : on log et on sort proprement.

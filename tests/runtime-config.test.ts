@@ -14,7 +14,7 @@ import * as tls from "node:tls";
 import { isValidPemCertificateBundle, pemCertificateBlocks } from "../src/pem-ca";
 
 // Le stub remplace Pool : aucune connexion n'est tentée pendant les tests.
-jest.mock("pg", () => ({ Pool: jest.fn() }));
+jest.mock("pg", () => ({ Pool: jest.fn().mockImplementation(() => ({ on: jest.fn(), end: jest.fn().mockResolvedValue(undefined) })) }));
 
 import { Pool } from "pg";
 import { poolOptions, createPool } from "../src/pg";

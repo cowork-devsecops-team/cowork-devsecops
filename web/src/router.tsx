@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
-type Route = 'home' | 'login' | 'register' | 'not-found';
+type Route = 'home' | 'login' | 'register' | 'payment' | 'not-found';
 
 interface RouterContext {
   route: Route;
@@ -21,6 +21,7 @@ function routeForPath(pathname: string): Route {
   if (pathname === '/') return 'home';
   if (pathname === '/login') return 'login';
   if (pathname === '/register') return 'register';
+  if (pathname === '/payment') return 'payment';
   return 'not-found';
 }
 
@@ -55,6 +56,8 @@ export function RouterProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// [FIX : fast refresh] Le hook est exporté avec les composants du routeur SPA.
+/* eslint-disable-next-line react-refresh/only-export-components */
 export function useRouter(): RouterContext {
   const context = useContext(Router);
   if (!context) throw new Error('useRouter must be used inside RouterProvider');

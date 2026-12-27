@@ -214,8 +214,11 @@ export function HomePage({ user, onLogout, logoutError }: HomePageProps) {
                     </div>
                     <div className="space-card-bottom">
                       <span className="space-rate">{formatRate(space)} <small>/ hour</small></span>
-                      <RouterLink to={user ? '#how-it-works' : '/register'} className="space-action">
-                        {user ? 'How to book' : 'Get started'} <span aria-hidden="true">→</span>
+                      <RouterLink
+                        to={user ? `/payment?spaceId=${encodeURIComponent(space.id)}` : '/login'}
+                        className="space-action"
+                      >
+                        {user ? 'Book and pay' : 'Log in to book'} <span aria-hidden="true">→</span>
                       </RouterLink>
                     </div>
                   </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { HomePage } from './pages/HomePage';
 import { LoginPage, type AuthUser } from './pages/LoginPage';
+import { PaymentPage } from './pages/PaymentPage';
 import { API_BASE, fetchCsrfToken } from './api';
 import { RouterLink, RouterProvider, useRouter } from './router';
 import './styles/cowork.css';
@@ -89,6 +90,9 @@ function AppRoutes() {
   }
   if (route === 'login' || route === 'register') {
     return <LoginPage onLoginSuccess={handleLoginSuccess} />;
+  }
+  if (route === 'payment') {
+    return <PaymentPage user={user} />;
   }
 
   return (

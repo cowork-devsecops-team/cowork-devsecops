@@ -1103,3 +1103,71 @@ button:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.payment-main {
+  flex: 1;
+  width: min(100% - 32px, 680px);
+  margin: 0 auto;
+  padding: 48px 0;
+}
+
+.payment-card {
+  width: 100%;
+  max-width: none;
+  padding: 32px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.payment-form,
+.payment-status {
+  display: grid;
+  gap: 16px;
+}
+
+.payment-summary {
+  display: grid;
+  gap: 4px;
+  padding: 18px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.payment-summary-label {
+  color: var(--text-muted);
+  font-size: .74rem;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.payment-total {
+  margin-top: 8px;
+  color: var(--emerald-text);
+  font-size: 1.35rem;
+}
+
+.payment-login-link {
+  display: inline-block;
+  margin-left: 6px;
+  color: var(--info-text);
+  font-weight: 700;
+}
+
+.payment-checkout-link {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.payment-refresh-button {
+  width: 100%;
+}
+
+@media (max-width: 600px) {
+  .payment-main { width: min(100% - 24px, 680px); padding: 28px 0; }
+  .payment-card { padding: 22px 18px; }
+}

@@ -11,7 +11,8 @@ function luhnValide(chiffres) {
   let somme = 0;
   let double = false;
   for (let i = chiffres.length - 1; i >= 0; i--) {
-    let n = Number(chiffres[i]);
+    let n = parseInt(chiffres[i], 10);
+if (Number.isNaN(n)) return false;
     if (double) {
       n *= 2;
       if (n > 9) n -= 9;
@@ -40,6 +41,13 @@ function masquer(valeur) {
   );
   s = s.replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, "[MASQUE:EMAIL]");
   s = s.replace(/\b\d(?:[ -]?\d){12,18}\b/g, (m) => (luhnValide(m.replace(/\D/g, "")) ? "[MASQUE:NUMERO_CARTE]" : m));
+  // Adresses IP : donnees personnelles / infrastructure interdites (regles section 4).
+  s = s.replace(/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, "[MASQUE:IP]");
+  s = s.replace(/\b(?:[0-9A-Fa-f]{1,4}:){2,7}[0-9A-Fa-f]{1,4}\b/g, "[MASQUE:IP]");
+  // Isole les donnees non fiables (OWASP LLM01) : un rapport ne doit pas pouvoir contenir
+  // un vrai "<alerte>" / "</alerte>" et faire croire au modele que la donnee s'arrete la
+  // et qu'une nouvelle consigne commence juste apres.
+  s = s.replace(/</g, "\u2039").replace(/>/g, "\u203a");
   return s;
 }
 
@@ -77,7 +85,7 @@ function depuisZap(rapport, source) {
         source,
         outil: "zap",
         regle_id: String(a.pluginid),
-        regle: a.alert ?? a.name,
+        regle: masquer(court(a.alert ?? a.name, 200)),
         severite_outil: a.riskdesc,
         poids: Number(a.riskcode ?? 0),
         cwe: a.cweid,
@@ -118,7 +126,7 @@ function depuisSarif(rapport, source) {
         poids: POIDS_SARIF[niveau] ?? 1,
         nb_occurrences: 1,
         description: masquer(court(res.message?.text, 600)),
-        fichier: loc.artifactLocation?.uri,
+        fichier: masquer(court(loc.artifactLocation?.uri, 300)),
         ligne: loc.region?.startLine,
         extrait_code: masquer(court(loc.region?.snippet?.text ?? loc.contextRegion?.snippet?.text ?? "", 800)),
       });
@@ -158,7 +166,10 @@ const SCHEMA = {
 
 function requete(alerte) {
   const visible = { ...alerte };
-  delete visible.poids; // le poids sert seulement au tri
+  delete visible.poids;
+  delete visible.id;
+  delete visible.source;
+  delete visible.regle_id;
   return {
     systemInstruction: { parts: [{ text: CONSIGNES }] },
     contents: [{ role: "user", parts: [{ text: `<alerte>\n${JSON.stringify(visible, null, 2)}\n</alerte>` }] }],

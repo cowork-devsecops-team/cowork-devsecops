@@ -1,0 +1,15 @@
+# Terraform plans - may contain sensitive values
+*.tfplan
+*.tfplan.*
+*.plan
+tfplan
+tfplan.*
+backend.hcl
+backend.local.hcl
+
+# Azure CLI local authentication
+.azure/
+.azure-local/
+
+# Terraform diagnostic files
+crash.*.log

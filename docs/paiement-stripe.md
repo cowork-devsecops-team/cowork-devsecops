@@ -20,10 +20,17 @@ On propose **Stripe Checkout** : c'est Stripe qui affiche la page de paiement. A
 ## Ce que doit faire le serveur (rôle A)
 
 **`POST /bookings/{id}/payment`**
-- Vérifier que la réservation appartient à l'utilisateur (403 sinon) et qu'elle est `pending` (409 sinon).
+- Vérifier que la réservation appartient à l'utilisateur (**404** sinon, pas 403, pour rester cohérent avec
+  la route QR de B) et qu'elle est `pending` (409 sinon).
 - **Une seule session ouverte par réservation** : si une session non expirée existe déjà, renvoyer la même
   `checkoutUrl`, quelle que soit la clé. Sinon le client peut payer deux fois (cas trouvé par le simulateur
   mobile, voir `tests/mobile-simulateur.test.ts`).
+  **Attention aux requêtes simultanées** (relecture B) : lire puis écrire en deux temps ne suffit pas, deux
+  requêtes qui arrivent en même temps peuvent toutes les deux lire « pas de session » et donc en créer deux.
+  Il faut que la lecture + l'écriture se fassent dans **une seule transaction en base**, avec un verrou sur
+  la ligne de la réservation (`SELECT ... FOR UPDATE` ou équivalent selon la base utilisée par C), en plus de
+  l'`Idempotency-Key` envoyée à Stripe (qui protège seulement contre les clics répétés, pas contre deux
+  requêtes différentes en parallèle).
 - Créer la session avec le **prix lu en base** (`priceCents` de la réservation), jamais depuis la requête :
   `mode: "payment"`, `line_items` avec `price_data` (devise et montant de la réservation), `quantity: 1`,
   `client_reference_id` ou `metadata.bookingId` = id de la réservation, `success_url` et `cancel_url` vers

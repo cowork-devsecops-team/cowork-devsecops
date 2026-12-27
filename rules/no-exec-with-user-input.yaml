@@ -1,0 +1,94 @@
+rules:
+  # -------------------------------------------------------------------
+  # Regle 1 : exec/execSync avec entree utilisateur (injection shell)
+  #
+  # exec() et execSync() lancent /bin/sh -c <commande>.
+  # Toute donnee HTTP dans la commande permet d'injecter des arguments
+  # de shell : separateurs `;`, `&&`, substitutions `$()`, etc.
+  # CWE-78 : OS Command Injection.
+  # -------------------------------------------------------------------
+  - id: no-exec-with-user-input
+    message: >
+      Injection shell detectee : une valeur provenant de la requete HTTP
+      (req.body, req.query, req.params, req.headers) est passee a exec()
+      ou execSync() qui ouvrent un shell (/bin/sh -c). Un attaquant peut
+      executer des commandes arbitraires. Remplacer par une liste blanche
+      de valeurs autorisees ou utiliser spawn() sans option shell.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      category: security
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+      owasp: "A03:2021 - Injection"
+      references:
+        - https://owasp.org/www-community/attacks/Command_Injection
+      confidence: HIGH
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: $REQ.body
+          - pattern-inside: |
+              function ... ($REQ, ...) { ... }
+      - patterns:
+          - pattern: $REQ.query
+          - pattern-inside: |
+              function ... ($REQ, ...) { ... }
+      - patterns:
+          - pattern: $REQ.params
+          - pattern-inside: |
+              function ... ($REQ, ...) { ... }
+      - patterns:
+          - pattern: $REQ.headers
+          - pattern-inside: |
+              function ... ($REQ, ...) { ... }
+    pattern-sinks:
+      - pattern: exec($CMD, ...)
+      - pattern: execSync($CMD, ...)
+
+  # -------------------------------------------------------------------
+  # Regle 2 : spawn/spawnSync avec shell:true et entree utilisateur
+  #
+  # spawn/spawnSync sans option n'ouvrent PAS de shell : le premier
+  # argument est le nom d'un binaire, pas une commande shell.
+  # Avec { shell: true }, le comportement devient identique a exec().
+  # Cette regle cible uniquement ce cas dangereux.
+  # CWE-78 / CWE-88 : injection shell via spawn avec shell:true.
+  # -------------------------------------------------------------------
+  - id: no-spawn-shell-with-user-input
+    message: >
+      Injection shell detectee : spawn() ou spawnSync() est appele avec
+      { shell: true } et une valeur provenant de la requete HTTP. Avec
+      cette option, le comportement est identique a exec(). Supprimer
+      l'option shell ou valider strictement l'entree.
+    severity: ERROR
+    languages: [typescript, javascript]
+    metadata:
+      category: security
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command"
+      owasp: "A03:2021 - Injection"
+      references:
+        - https://owasp.org/www-community/attacks/Command_Injection
+      confidence: HIGH
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern: $REQ.body
+          - pattern-inside: |
+              function ... ($REQ, ...) { ... }
+      - patterns:
+          - pattern: $REQ.query
+          - pattern-inside: |
+              function ... ($REQ, ...) { ... }
+      - patterns:
+          - pattern: $REQ.params
+          - pattern-inside: |
+              function ... ($REQ, ...) { ... }
+      - patterns:
+          - pattern: $REQ.headers
+          - pattern-inside: |
+              function ... ($REQ, ...) { ... }
+    pattern-sinks:
+      - patterns:
+          - pattern: "spawn($CMD, $ARGS, { shell: true, ... })"
+      - patterns:
+          - pattern: "spawnSync($CMD, $ARGS, { shell: true, ... })"

@@ -1,0 +1,12 @@
+# [OBSERVABILITÉ : dashboard] Charge les JSON versionnés au démarrage Grafana.
+apiVersion: 1
+
+providers:
+  - name: Cowork Authentication
+    orgId: 1
+    folder: Security
+    type: file
+    disableDeletion: true
+    editable: false
+    options:
+      path: /var/lib/grafana/dashboards

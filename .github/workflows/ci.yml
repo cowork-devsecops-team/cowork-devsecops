@@ -13,43 +13,133 @@ jobs:
     name: lint
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run lint
+      - name: Resume lint
+        if: failure()
+        run: |
+          {
+            echo "## Gate Lint : ECHEC"
+            echo "- Cause : ESLint a detecte des problemes ou une etape a echoue."
+            echo "- Action : consulter les logs de npm run lint."
+            echo "- Correction : corriger les erreurs signalees et relancer la pipeline."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   test:
     name: tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+      # Scripts ignores sauf better-sqlite3 (devDependency native, requise par les tests) :
+      # le rebuild cible uniquement ce package via son prebuild officiel.
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild better-sqlite3
+      - name: Audit des dépendances de production
+        run: npm audit --audit-level=moderate --omit=dev
+      - name: Audit complet des dépendances (production + développement, non bloquant temporairement)
+        run: npm audit --audit-level=moderate
+        continue-on-error: true
+      - run: npm run build
+      - run: npm test
+      - name: Resume tests et build
+        if: failure()
+        run: |
+          {
+            echo "## Gate Build et Tests : ECHEC"
+            echo "- Cause : la compilation TypeScript ou les tests Jest ont echoue."
+            echo "- Action : consulter les logs des etapes npm run build et npm test."
+            echo "- Correction : corriger les erreurs et relancer la pipeline."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  tests-integration:
+    name: tests-integration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-      - run: npm ci
-      - run: npm run build
-      - run: npm test
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild better-sqlite3
+      - name: Tests d'integration PostgreSQL (Spaces, Bookings et QR)
+        run: npm run test:integration
+      - name: Resume tests d'integration
+        if: failure()
+        run: |
+          {
+            echo "## Gate Tests d'integration : ECHEC"
+            echo "- Cause : les tests d'integration PostgreSQL (Spaces, Bookings ou QR) ont echoue."
+            echo "- Action : consulter les logs de npm run test:integration."
+            echo "- Correction : verifier le conteneur PostgreSQL ephemere et le schema db/init/01-schema.sql."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   secrets-scan:
     name: secrets-scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Scan de secrets (gitleaks)
+      - name: Installer Gitleaks
+        env:
+          GITLEAKS_VERSION: 8.21.2
+          GITLEAKS_SHA256: 5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba
         run: |
-          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz | tar -xz gitleaks
-          ./gitleaks detect --source . --redact -v
+          curl -fsSLo gitleaks.tar.gz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tar.gz" | sha256sum --check --strict
+          tar -xzf gitleaks.tar.gz gitleaks
+
+      - name: Scanner les commits de la PR
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          ./gitleaks detect --source . --redact --log-opts="$BASE_SHA..$HEAD_SHA" --exit-code 1
+
+      - name: Scanner les commits du push sur main
+        if: github.event_name == 'push'
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            ./gitleaks detect --source . --redact --log-opts="HEAD" --exit-code 1
+          else
+            ./gitleaks detect --source . --redact --log-opts="$BEFORE_SHA..$GITHUB_SHA" --exit-code 1
+          fi
+      - name: Resume Gitleaks
+        if: failure()
+        run: |
+          {
+            echo "## Gate Secrets : ECHEC"
+            echo "- Cause : Gitleaks a detecte un secret potentiel ou le scan a echoue."
+            echo "- Action : consulter les logs Gitleaks."
+            echo "- Correction : verifier le resultat, retirer tout secret expose et le renouveler si necessaire."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   openapi-lint:
     name: openapi-valide
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: pip install openapi-spec-validator pyyaml
       - run: python -c "import yaml; from openapi_spec_validator import validate; validate(yaml.safe_load(open('openapi.yaml'))); print('openapi.yaml valide')"
+      - name: Resume OpenAPI
+        if: failure()
+        run: |
+          {
+            echo "## Gate OpenAPI : ECHEC"
+            echo "- Cause : le fichier openapi.yaml est invalide ou une etape de validation a echoue."
+            echo "- Action : consulter les logs du validateur OpenAPI."
+            echo "- Correction : corriger la specification puis relancer la pipeline."
+          } >> "$GITHUB_STEP_SUMMARY"

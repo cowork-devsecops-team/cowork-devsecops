@@ -1,0 +1,9 @@
+Extrait expurgé du journal réel AVANT — champs sélectionnés par liste blanche.
+Entrées request_failed /auth/login observées: 25.
+Événements AUTH_FAILED JSON observés: 0.
+Aucun mot de passe, cookie, JWT ou en-tête Authorization n’est inclus.
+{"time":"2026-12-24T20:27:35.820Z","level":"warn","service":"cowork-api","ip":"::ffff:127.0.0.1","method":"POST","path":"/auth/login","statusCode":401,"msg":"request_failed","error":"invalid_credentials"}
+{"time":"2026-12-24T20:27:36.043Z","level":"warn","service":"cowork-api","ip":"::ffff:127.0.0.1","method":"POST","path":"/auth/login","statusCode":401,"msg":"request_failed","error":"invalid_credentials"}
+{"time":"2026-12-24T20:27:36.222Z","level":"warn","service":"cowork-api","ip":"::ffff:127.0.0.1","method":"POST","path":"/auth/login","statusCode":401,"msg":"request_failed","error":"invalid_credentials"}
+{"time":"2026-12-24T20:27:36.411Z","level":"warn","service":"cowork-api","ip":"::ffff:127.0.0.1","method":"POST","path":"/auth/login","statusCode":401,"msg":"request_failed","error":"invalid_credentials"}
+{"time":"2026-12-24T20:27:36.612Z","level":"warn","service":"cowork-api","ip":"::ffff:127.0.0.1","method":"POST","path":"/auth/login","statusCode":401,"msg":"request_failed","error":"invalid_credentials"}

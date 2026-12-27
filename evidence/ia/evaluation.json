@@ -1,0 +1,396 @@
+{
+  "genere_le": "2026-12-19T17:34:29.372Z",
+  "modele": "gemini-3.5-flash-lite",
+  "triage_genere_le": "2026-12-19T17:33:21.784Z",
+  "alertes": 30,
+  "etiquettes_humaines": {
+    "vrais_problemes": 17,
+    "fausses_alertes": 13
+  },
+  "sans_ia": {
+    "alertes_a_lire": 30,
+    "fausses_alertes_a_lire": 13
+  },
+  "avec_ia": {
+    "ecartees_automatiquement": 9,
+    "alertes_a_lire": 21,
+    "fausses_alertes_ecartees": 8,
+    "fausses_alertes_encore_a_lire": 5,
+    "vrais_problemes_ecartes_a_tort": 1
+  },
+  "reduction_fausses_alertes": "62 %",
+  "reduction_charge": "30 %",
+  "accord": {
+    "tranchees": 29,
+    "justes": 24,
+    "taux": "83 %"
+  },
+  "matrice": {
+    "vrai_positif_probable": {
+      "vrai": 15,
+      "faux": 4
+    },
+    "faux_positif_probable": {
+      "vrai": 1,
+      "faux": 9
+    },
+    "incertain": {
+      "vrai": 1,
+      "faux": 0
+    }
+  },
+  "revue_humaine": {
+    "total": 21,
+    "raisons": {
+      "demandee par le modele": 19,
+      "alerte grave declaree faux positif : decision humaine obligatoire": 1,
+      "reponse invalide ou absente": 1
+    }
+  },
+  "reponses_invalides": 1,
+  "bloquees_secret": 0,
+  "cout": {
+    "requetes_gemini": 30,
+    "jetons": {
+      "entree": 16654,
+      "sortie": 4892,
+      "total": 21546
+    },
+    "jetons_par_alerte": 718,
+    "duree_secondes": 192.3,
+    "secondes_par_alerte": 6.4,
+    "prix": "0 € (offre gratuite de l'API Gemini)"
+  },
+  "detail": [
+    {
+      "numero": 1,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection:routes/login.ts:34",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 2,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.injection.tainted-sql-string.tainted-sql-string:routes/login.ts:34",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 3,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection:routes/search.ts:23",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 4,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.injection.tainted-sql-string.tainted-sql-string:routes/search.ts:23",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 5,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.lang.security.audit.code-string-concat.code-string-concat:routes/userProfile.ts:65",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.99,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 6,
+      "outil": "codeql",
+      "id": "codeql:js/clear-text-logging:src/server.ts:6",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 7,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret:lib/insecurity.ts:54",
+      "etiquette": "vrai",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": false
+    },
+    {
+      "numero": 8,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-res-sendfile.express-res-sendfile:routes/fileServer.ts:32",
+      "etiquette": "vrai",
+      "verdict": "incertain",
+      "confiance": 0,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": null
+    },
+    {
+      "numero": 9,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-res-sendfile.express-res-sendfile:routes/keyServer.ts:14",
+      "etiquette": "faux",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": false
+    },
+    {
+      "numero": 10,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-res-sendfile.express-res-sendfile:routes/logfileServer.ts:14",
+      "etiquette": "faux",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.85,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": false
+    },
+    {
+      "numero": 11,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-res-sendfile.express-res-sendfile:routes/quarantineServer.ts:14",
+      "etiquette": "faux",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": false
+    },
+    {
+      "numero": 12,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.possible-user-input-redirect.unknown-value-in-redirect:routes/redirect.ts:18",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 13,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-open-redirect.express-open-redirect:routes/redirect.ts:18",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.85,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 14,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag:routes/videoHandler.ts:71",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 15,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:271",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 16,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:292",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 17,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:296",
+      "etiquette": "faux",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": false
+    },
+    {
+      "numero": 18,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:300",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 19,
+      "outil": "semgrep oss",
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:304",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 20,
+      "outil": "eslint",
+      "id": "eslint:security/detect-object-injection:ai/n8n/code/preparer.js:14",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": true
+    },
+    {
+      "numero": 21,
+      "outil": "eslint",
+      "id": "eslint:security/detect-unsafe-regex:ai/n8n/code/preparer.js:42",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.85,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": true
+    },
+    {
+      "numero": 22,
+      "outil": "eslint",
+      "id": "eslint:security/detect-object-injection:ai/n8n/code/preparer.js:118",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": true
+    },
+    {
+      "numero": 23,
+      "outil": "eslint",
+      "id": "eslint:security/detect-non-literal-fs-filename:tests/ia-triage.test.ts:15",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": true
+    },
+    {
+      "numero": 24,
+      "outil": "gitleaks",
+      "id": "gitleaks:generic-api-key:tests/mobile-simulateur.test.ts:163",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": true
+    },
+    {
+      "numero": 25,
+      "outil": "zap",
+      "id": "zap:100000:100000-1",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 26,
+      "outil": "zap",
+      "id": "zap:90022:90022-1",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    },
+    {
+      "numero": 27,
+      "outil": "zap",
+      "id": "zap:100000:100000-2",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.8,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": true
+    },
+    {
+      "numero": 28,
+      "outil": "zap",
+      "id": "zap:10111:10111-1",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.95,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": true
+    },
+    {
+      "numero": 29,
+      "outil": "zap",
+      "id": "zap:10049:10049-1",
+      "etiquette": "faux",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "revue_humaine": false,
+      "ecartee": true,
+      "juste": true
+    },
+    {
+      "numero": 30,
+      "outil": "zap",
+      "id": "zap:10049:10049-2",
+      "etiquette": "vrai",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.85,
+      "revue_humaine": true,
+      "ecartee": false,
+      "juste": true
+    }
+  ]
+}

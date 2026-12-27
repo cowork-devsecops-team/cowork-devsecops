@@ -16,12 +16,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 20
           cache: npm
-      - run: npm ci --ignore-scripts
+      # npm ci complet (scripts autorises) : better-sqlite3 a besoin de son script
+      # d'installation (prebuild-install) pour le binding natif utilise par src/db.ts.
+      - run: npm ci
       - run: npm run build
 
       - name: Demarrer l'API

@@ -73,3 +73,44 @@ jobs:
       - name: Journal de l'API en cas d'echec
         if: failure()
         run: cat api.log
+  
+  ia-triage:
+    name: ia-triage
+    needs: zap
+    if: always()
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+
+      - name: Recuperer le rapport ZAP
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: zap-report
+          path: ai/n8n/rapports
+
+      - name: Trier les alertes avec l'IA (Gemini)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: node ai/ci/triage.mjs
+        continue-on-error: true
+
+      - name: Resume dans la page du job
+        if: always()
+        run: |
+          if [ -f resultats/triage.json ]; then
+            node -e "const r=require('./resultats/triage.json'); console.log('Alertes triees :', r.nb_alertes ?? 0, '| a revoir par un humain :', r.a_revoir_par_un_humain ?? 0, r.ignore ? ('| ignore : ' + r.raison) : '')" >> "$GITHUB_STEP_SUMMARY" || true
+          fi
+
+      - name: Garder le resultat du tri
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: triage-ia
+          path: resultats/triage.json
+          if-no-files-found: warn

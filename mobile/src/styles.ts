@@ -1,13 +1,15 @@
 import { StyleSheet } from "react-native";
 
+// Couleurs alignees sur le design system web (web/src/styles/cowork.css),
+// pour que le mobile ait exactement le meme rendu visuel que le site.
 export const couleurs = {
-  fond: "#F7F7F5",
-  carte: "#FFFFFF",
-  texte: "#1F1F1F",
-  discret: "#6B6B6B",
-  accent: "#0F6E56",
-  erreur: "#A32D2D",
-  bordure: "#E2E2DE",
+  fond: "#F7F8F7", // --bg-page
+  carte: "#FFFFFF", // --surface
+  texte: "#111827", // --text-primary
+  discret: "#6B7280", // --text-muted
+  accent: "#0E6B52", // --emerald
+  erreur: "#B91C1C", // --error-text
+  bordure: "#E5E7EB", // --border-light
 };
 
 export const styles = StyleSheet.create({
@@ -55,7 +57,7 @@ export const styles = StyleSheet.create({
     backgroundColor: couleurs.carte,
     borderColor: couleurs.bordure,
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 14,
     padding: 16,
     marginBottom: 12,
   },

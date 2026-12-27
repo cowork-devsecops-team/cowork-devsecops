@@ -3,6 +3,10 @@ FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci --ignore-scripts
+# better-sqlite3 (devDependency, tests/dev uniquement) est natif : le rebuild
+# produit le binaire via le prebuild officiel node-v127-linuxmusl, sans
+# toolchain. L'image runtime ne le contient pas (prune --omit=dev).
+RUN npm rebuild better-sqlite3
 COPY . .
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 

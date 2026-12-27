@@ -164,12 +164,7 @@ preuves/**/*.token
 preuves/**/secrets*.log
 # Local PostgreSQL test configuration
 .cowork-test-pg.env
-# ZAP reports
-
-# Generated API documentation
-/redoc-static.html
-
-# Rapports ZAP (DAST) generes en local et en CI
+# ZAP reports (DAST) generes en local et en CI
 zap/
 zap-local/
 # n8n generated reports
@@ -177,7 +172,7 @@ ai/n8n/rapports/*
 !ai/n8n/rapports/.gitkeep
 ai/n8n/resultats/*
 !ai/n8n/resultats/.gitkeep
-# Terraform
+# Terraform : etat, variables et secrets locaux (peuvent contenir des secrets)
 .terraform/
 *.tfstate
 *.tfstate.*
@@ -187,9 +182,3 @@ crash.log
 # Temporary files
 tempCodeRunnerFile.py
 *.tmp
-.terraform/
-
-# Terraform : etat et variables (peuvent contenir des secrets)
-*.tfvars
-*.tfvars.json
-crash.log

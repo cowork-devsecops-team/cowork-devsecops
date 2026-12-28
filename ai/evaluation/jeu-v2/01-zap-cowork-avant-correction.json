@@ -1,0 +1,222 @@
+{
+  "@programName": "ZAP",
+  "@version": "2.17.0",
+  "@generated": "Tue, 15 Dec 2026 (scan avant correction)",
+  "site": [
+    {
+      "@name": "http://host.docker.internal:3000",
+      "alerts": [
+        {
+          "pluginid": "100000",
+          "alertRef": "100000-1",
+          "alert": "A Server Error response code was returned by the server",
+          "name": "A Server Error response code was returned by the server",
+          "riskcode": "1",
+          "riskdesc": "Low (High)",
+          "cweid": "388",
+          "count": "199",
+          "desc": "A response code of 500 was returned by the server.\nThis may indicate that the application is failing to handle unexpected input correctly.\nRaised by the 'Alert on HTTP Response Code Error' script",
+          "solution": "",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/payments/webhook%3Fclass.module.classLoader.DefaultAssertionStatus=nonsense",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "500"
+            },
+            {
+              "uri": "http://host.docker.internal:3000/auth/login",
+              "method": "POST",
+              "param": "",
+              "attack": "",
+              "evidence": "500"
+            },
+            {
+              "uri": "http://host.docker.internal:3000/payments/webhook",
+              "method": "POST",
+              "param": "",
+              "attack": "",
+              "evidence": "500"
+            },
+            {
+              "uri": "http://host.docker.internal:3000/payments/webhook",
+              "method": "POST",
+              "param": "",
+              "attack": "",
+              "evidence": "500"
+            },
+            {
+              "uri": "http://host.docker.internal:3000/payments/webhook",
+              "method": "POST",
+              "param": "",
+              "attack": "",
+              "evidence": "500"
+            }
+          ]
+        },
+        {
+          "pluginid": "90022",
+          "alertRef": "90022-1",
+          "alert": "Application Error Disclosure",
+          "name": "Application Error Disclosure",
+          "riskcode": "1",
+          "riskdesc": "Low (Medium)",
+          "cweid": "550",
+          "count": "1",
+          "desc": "This page contains an error/warning message that may disclose sensitive information like the location of the file that produced the unhandled exception. This information can be used to launch further attacks against the web application. The alert could be a false positive if the error message is found inside a documentation page.",
+          "solution": "Review the source code of this page. Implement custom error pages. Consider implementing a mechanism to provide a unique error reference/identifier to the client (browser) while logging the details on the server side and not exposing them to the user.",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/payments/webhook",
+              "method": "POST",
+              "param": "",
+              "attack": "",
+              "evidence": "HTTP/1.1 500 Internal Server Error"
+            }
+          ]
+        },
+        {
+          "pluginid": "100000",
+          "alertRef": "100000-2",
+          "alert": "A Client Error response code was returned by the server",
+          "name": "A Client Error response code was returned by the server",
+          "riskcode": "0",
+          "riskdesc": "Informational (High)",
+          "cweid": "388",
+          "count": "216",
+          "desc": "A response code of 404 was returned by the server.\nThis may indicate that the application is failing to handle unexpected input correctly.\nRaised by the 'Alert on HTTP Response Code Error' script",
+          "solution": "",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "404"
+            },
+            {
+              "uri": "http://host.docker.internal:3000%3Faaa=bbb",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "400"
+            },
+            {
+              "uri": "http://host.docker.internal:3000%3Fclass.module.classLoader.DefaultAssertionStatus=nonsense",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "400"
+            },
+            {
+              "uri": "http://host.docker.internal:3000/",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "404"
+            },
+            {
+              "uri": "http://host.docker.internal:3000/%3Fname=abc",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": "404"
+            }
+          ]
+        },
+        {
+          "pluginid": "10111",
+          "alertRef": "10111-1",
+          "alert": "Authentication Request Identified",
+          "name": "Authentication Request Identified",
+          "riskcode": "0",
+          "riskdesc": "Informational (High)",
+          "cweid": "-1",
+          "count": "1",
+          "desc": "The given request has been identified as an authentication request. The 'Other Info' field contains a set of key=value lines which identify any relevant fields. If the request is in a context which has an Authentication Method set to \"Auto-Detect\" then this rule will change the authentication to match the request identified.",
+          "solution": "This is an informational alert rather than a vulnerability and so there is nothing to fix.",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/auth/login",
+              "method": "POST",
+              "param": "email",
+              "attack": "",
+              "evidence": "password"
+            }
+          ]
+        },
+        {
+          "pluginid": "10049",
+          "alertRef": "10049-1",
+          "alert": "Non-Storable Content",
+          "name": "Non-Storable Content",
+          "riskcode": "0",
+          "riskdesc": "Informational (Medium)",
+          "cweid": "524",
+          "count": "1",
+          "desc": "The response contents are not storable by caching components such as proxy servers. If the response does not contain sensitive, personal or user-specific information, it may benefit from being stored and cached, to improve performance.",
+          "solution": "The content may be marked as storable by ensuring that the following conditions are satisfied:\nThe request method must be understood by the cache and defined as being cacheable (\"GET\", \"HEAD\", and \"POST\" are currently defined as cacheable)\nThe response status code must be understood by the cache (one of the 1XX, 2XX, 3XX, 4XX, or 5XX response classes are generally understood)\nThe \"no-store\" cache directive must not appear in the request or response header fields\nFor caching by \"shared\" caches such as \"proxy\" caches, the \"private\" response directive must not appear in the response\nFor caching by \"shared\" caches such as \"proxy\" caches, the \"Authorization\" header field must not appear in the request, unless the response explicitly allows it (using one of the \"must-revalidate\", \"public\", or \"s-maxage\" Cache-Control response directives)\nIn addition to the conditions above, at least one of the following conditions must also be satisfied by the response:\nIt must contain an \"Expires\" header field\nIt must contain a \"max-age\" response directive\nFor \"shared\" caches such as \"proxy\" caches, it must contain a \"s-maxage\" response directive\nIt must contain a \"Cache Control Extension\" that allows it to be cached\nIt must have a status code that is defined as cacheable by default (200, 203, 204, 206, 300, 301, 404, 405, 410, 414, 501).",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/payments/webhook",
+              "method": "POST",
+              "param": "",
+              "attack": "",
+              "evidence": "500"
+            }
+          ]
+        },
+        {
+          "pluginid": "10049",
+          "alertRef": "10049-2",
+          "alert": "Storable and Cacheable Content",
+          "name": "Storable and Cacheable Content",
+          "riskcode": "0",
+          "riskdesc": "Informational (Medium)",
+          "cweid": "524",
+          "count": "5",
+          "desc": "The response contents are storable by caching components such as proxy servers, and may be retrieved directly from the cache, rather than from the origin server by the caching servers, in response to similar requests from other users. If the response data is sensitive, personal or user-specific, this may result in sensitive information being leaked. In some cases, this may even result in a user gaining complete control of the session of another user, depending on the configuration of the caching components in use in their environment. This is primarily an issue where \"shared\" caching servers such as \"proxy\" caches are configured on the local network. This configuration is typically found in corporate or educational environments, for instance.",
+          "solution": "Validate that the response does not contain sensitive, personal or user-specific information. If it does, consider the use of the following HTTP response headers, to limit, or prevent the content being stored and retrieved from the cache by another user:\nCache-Control: no-cache, no-store, must-revalidate, private\nPragma: no-cache\nExpires: 0\nThis configuration directs both HTTP 1.0 and HTTP 1.1 compliant caching servers to not store the response, and to not retrieve the response (without validation) from the cache, in response to a similar request.",
+          "instances": [
+            {
+              "uri": "http://host.docker.internal:3000/bookings",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            },
+            {
+              "uri": "http://host.docker.internal:3000/bookings/bookingId",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            },
+            {
+              "uri": "http://host.docker.internal:3000/spaces/spaceId/availability%3Fdate=date",
+              "method": "GET",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            },
+            {
+              "uri": "http://host.docker.internal:3000/auth/login",
+              "method": "POST",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            },
+            {
+              "uri": "http://host.docker.internal:3000/auth/register",
+              "method": "POST",
+              "param": "",
+              "attack": "",
+              "evidence": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

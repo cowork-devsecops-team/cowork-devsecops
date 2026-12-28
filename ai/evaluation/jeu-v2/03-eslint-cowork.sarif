@@ -1,0 +1,156 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "ESLint",
+          "rules": [
+            {
+              "id": "security/detect-object-injection",
+              "shortDescription": {
+                "text": "Detects \"variable[key]\" as a left- or right-hand assignment operand."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "security/detect-unsafe-regex",
+              "shortDescription": {
+                "text": "Detects potentially unsafe regular expressions, which may take a very long time to run, blocking the event loop."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            },
+            {
+              "id": "security/detect-non-literal-fs-filename",
+              "shortDescription": {
+                "text": "Detects variable in filename argument of \"fs\" calls, which might allow an attacker to access anything on your system."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "security/detect-object-injection",
+          "message": {
+            "text": "Function Call Object Injection Sink"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "ai/n8n/code/preparer.js"
+                },
+                "region": {
+                  "startLine": 14,
+                  "snippet": {
+                    "text": "    let n = Number(chiffres[i]);"
+                  }
+                },
+                "contextRegion": {
+                  "startLine": 11,
+                  "endLine": 17,
+                  "snippet": {
+                    "text": "  let somme = 0;\n  let double = false;\n  for (let i = chiffres.length - 1; i >= 0; i--) {\n    let n = Number(chiffres[i]);\n    if (double) {\n      n *= 2;\n      if (n > 9) n -= 9;"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "security/detect-unsafe-regex",
+          "message": {
+            "text": "Unsafe Regular Expression"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "ai/n8n/code/preparer.js"
+                },
+                "region": {
+                  "startLine": 42,
+                  "snippet": {
+                    "text": "  s = s.replace(/\\b\\d(?:[ -]?\\d){12,18}\\b/g, (m) => (luhnValide(m.replace(/\\D/g, \"\")) ? \"[MASQUE:NUMERO_CARTE]\" : m));"
+                  }
+                },
+                "contextRegion": {
+                  "startLine": 39,
+                  "endLine": 45,
+                  "snippet": {
+                    "text": "    \"$1[MASQUE:VALEUR]\",\n  );\n  s = s.replace(/[\\w.+-]+@[\\w-]+\\.[\\w.-]+/g, \"[MASQUE:EMAIL]\");\n  s = s.replace(/\\b\\d(?:[ -]?\\d){12,18}\\b/g, (m) => (luhnValide(m.replace(/\\D/g, \"\")) ? \"[MASQUE:NUMERO_CARTE]\" : m));\n  return s;\n}\n"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "security/detect-object-injection",
+          "message": {
+            "text": "Generic Object Injection Sink"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "ai/n8n/code/preparer.js"
+                },
+                "region": {
+                  "startLine": 118,
+                  "snippet": {
+                    "text": "        poids: POIDS_SARIF[niveau] ?? 1,"
+                  }
+                },
+                "contextRegion": {
+                  "startLine": 115,
+                  "endLine": 121,
+                  "snippet": {
+                    "text": "        regle_id: res.ruleId,\n        regle: masquer(court(regle.shortDescription?.text ?? res.ruleId, 200)),\n        severite_outil: niveau,\n        poids: POIDS_SARIF[niveau] ?? 1,\n        nb_occurrences: 1,\n        description: masquer(court(res.message?.text, 600)),\n        fichier: loc.artifactLocation?.uri,"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "security/detect-non-literal-fs-filename",
+          "message": {
+            "text": "Found readFileSync from package \"node:fs\" with non literal argument at index 0"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tests/ia-triage.test.ts"
+                },
+                "region": {
+                  "startLine": 15,
+                  "snippet": {
+                    "text": "  const code = readFileSync(join(RACINE, \"n8n\", \"code\", fichier), \"utf8\");"
+                  }
+                },
+                "contextRegion": {
+                  "startLine": 12,
+                  "endLine": 18,
+                  "snippet": {
+                    "text": ") => (...valeurs: unknown[]) => Promise<unknown>;\n\nasync function executer(fichier: string, ctx: Contexte): Promise<unknown> {\n  const code = readFileSync(join(RACINE, \"n8n\", \"code\", fichier), \"utf8\");\n  const $input = { all: () => ctx.input ?? [], first: () => (ctx.input ?? [])[0] };\n  const $ = (nom: string) => {\n    const n = ctx.noeuds?.[nom] ?? {};"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

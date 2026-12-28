@@ -1,4 +1,4 @@
-# Supervision locale de l'API CoWork (role D) : Prometheus + Grafana.
+# Supervision locale de l'API CoWork (role D) : Prometheus + Grafana + Loki + Promtail.
 # Mode d'emploi : monitoring/README.md
 name: cowork-monitoring
 
@@ -36,6 +36,29 @@ services:
       - "127.0.0.1:3001:3000" # 3001 sur le PC, car l'API utilise deja 3000
     restart: unless-stopped
 
+  loki:
+    image: grafana/loki:3.5.0
+    command: -config.file=/etc/loki/loki-config.yml
+    volumes:
+      - ./loki/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.5.0
+    command: -config.file=/etc/promtail/promtail-config.yml
+    volumes:
+      - ./promtail/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+      - ../logs:/logs:ro
+      - promtail-positions:/positions
+    depends_on:
+      - loki
+    restart: unless-stopped
+
 volumes:
   prometheus-data:
   grafana-data:
+  loki-data:
+  promtail-positions:

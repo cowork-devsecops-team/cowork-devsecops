@@ -41,17 +41,22 @@ function authPost(path: string) {
 // [TEST : endpoint RBAC isolé] Expose un endpoint protégé pour valider les réponses 401/403/200.
 const rbacApp = express();
 rbacApp.use(cookieParser());
-// [FIX : CSRF global sur rbacApp] requireCsrf est appliqué directement via app.use() pour
-// que CodeQL trace la protection depuis cookieParser() vers le handler /admin.
-// Les méthodes GET/HEAD/OPTIONS sont exemptées à l'intérieur de requireCsrf.
-rbacApp.use(requireCsrf);
-// [SÉCURITÉ : limiteur RBAC test] Applique le limiteur globalement avant la route d'autorisation.
+// [SÉCURITÉ : limiteur RBAC avant autorisation] Applique rateLimit AVANT requireCsrf,
+// testRequireAuth et requireRole pour que toute requête (même rejetée en 403/401) soit limitée
+// (correction de l'alerte CodeQL #28 js/missing-rate-limiting).
 rbacApp.use(rateLimit({
   windowMs: config.authRateLimitWindowMs,
   limit: config.authRateLimitMax,
   standardHeaders: true,
   legacyHeaders: false,
-}), testRequireAuth, requireRole("manager"), (_req, res) => res.status(200).json({ ok: true }));
+}));
+// [FIX : CSRF global sur rbacApp] requireCsrf est appliqué directement via app.use() pour
+// que CodeQL trace la protection depuis cookieParser() vers le handler /admin.
+// Les méthodes GET/HEAD/OPTIONS sont exemptées à l'intérieur de requireCsrf.
+rbacApp.use(requireCsrf);
+rbacApp.post("/admin", testRequireAuth, requireRole("manager"), (_req, res) => {
+  res.status(200).json({ ok: true });
+});
 rbacApp.use(errorHandler);
 
 // [TEST : route RBAC] Construit une requête mutante protégée avec cookie CSRF synchronisé.
@@ -226,6 +231,14 @@ describe("Auth API - Étapes 1, 2 & 3", () => {
     } finally {
       db.prepare("UPDATE users SET role = 'user' WHERE id = ?").run(user.id);
     }
+  });
+
+  // [TEST : non-régression CodeQL #28] Confirme que le limiteur s'exécute AVANT requireCsrf.
+  it("CodeQL #28 : limite les requêtes RBAC avant même le contrôle CSRF", async () => {
+    const res = await request(rbacApp).post("/admin");
+    expect(res.status).toBe(403);
+    expect(res.headers["ratelimit-limit"]).toBe(String(config.authRateLimitMax));
+    expect(Number(res.headers["ratelimit-remaining"])).toBeLessThan(config.authRateLimitMax);
   });
 
   it("Étape 3 : login place le JWT en cookie HttpOnly, Secure, SameSite=Strict (absent du JSON)", async () => {

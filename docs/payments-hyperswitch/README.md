@@ -8,7 +8,7 @@
 - Base Git initiale et vérifiée : `50a354d` (`origin/main` au démarrage du travail).
 - Objectif : compléter le paiement Hyperswitch sans saisir de données carte dans CoWork.
 - État avant : le dépôt contenait une ancienne branche locale de paiement basée sur Stripe, des routes `/payments` incomplètes dans le contrat et aucune implémentation Hyperswitch sécurisée.
-- État après : client serveur-à-serveur, lien de paiement hébergé, idempotence SQLite, machine à états, signature webhook brute, contrôles propriétaire/CSRF et documentation OpenAPI sont présents sur le worktree isolé.
+- État après : client serveur-à-serveur, SDK web Hyperswitch avec champs de paiement dans une iframe, idempotence PostgreSQL, machine à états, signature webhook brute, contrôles propriétaire/CSRF et documentation OpenAPI sont présents sur le worktree isolé.
 - Référence équipe : `/home/mohamed/Projet DevSecOps/CoWork — Répartition du travail et méthode d'équipe.txt`, rôle A (Mohamed) pour authentification/paiement/historique, binôme de relecture A↔B, contrat OpenAPI écrit avant l'intégration.
 - Le dépôt cloné `~/Projet DevSecOps/Code/hyperswitch` n'existait pas pendant cette passe. Il n'a donc pas été modifié ni copié.
 - Référence publique vérifiée : dépôt `juspay/hyperswitch`, SHA `226fede974a5889afc79552e0f3d8dc2f6b4aef9` (vérifié depuis le dépôt GitHub en lecture seule).
@@ -21,7 +21,7 @@ flowchart LR
   U[Utilisateur] -->|session + CSRF| W[Front web]
   W -->|POST booking/id/payment + Idempotency-Key| A[API CoWork]
   A -->|auth/owner/Zod| R[Route paiement]
-  R -->|montant depuis la réservation| DB[(SQLite)]
+  R -->|montant depuis la réservation| DB[(PostgreSQL CoWork)]
   R -->|POST /payments sans donnée carte| H[Hyperswitch API]
   H -->|lien de paiement hébergé| R
   R -->|checkoutUrl/status pending| W
@@ -34,7 +34,7 @@ flowchart LR
 2. La route retrouve la réservation, vérifie le propriétaire et rejette les réservations déjà payées/annulées.
 3. Le montant, la devise et l'identifiant stable du paiement sont calculés ou lus côté serveur uniquement.
 4. CoWork appelle Hyperswitch avec `api-key`, un `AbortController`, une limite 100 ms à 10 s validée au démarrage et des URL HTTPS contrôlées.
-5. Le navigateur reçoit uniquement le lien hébergé; les données carte restent chez Hyperswitch.
+5. Le navigateur reçoit `client_secret`, `publishable_key` et l’URL SDK; les champs carte restent dans l’iframe Hyperswitch.
 6. Le webhook vérifie `X-Webhook-Signature-512` sur les octets bruts, rejoue les événements avec `event_id` et n'autorise que les transitions `pending -> succeeded/failed`.
 
 ## 3. Fichiers modifiés
@@ -46,7 +46,7 @@ flowchart LR
 | `src/routes/payments.ts` | Routes | Auth/CSRF/owner, montant serveur, idempotence, webhook brut | `[SÉCURITÉ]` |
 | `src/schemas/payments.ts` | Contrats Zod | Body strict, paramètres UUID, en-tête idempotence, webhook strict | `[SÉCURITÉ]` |
 | `src/repositories/payments.ts` | Persistance | Réservation, clé hashée, statuts, replay, transaction webhook | `[SÉCURITÉ]` |
-| `src/db.ts` | Schéma SQLite | Tables paiements/événements/QR et contraintes uniques | `[SÉCURITÉ]` |
+| `src/db.ts` | Schéma SQLite hors paiement | Tables historiques auth/réservations/QR; aucune table paiement SQLite | `[SÉCURITÉ]` |
 | `src/app.ts` | Câblage HTTP | Ordre raw webhook, JSON, cookie, CSRF, route paiement | `[FIX]` `[SÉCURITÉ]` |
 | `src/logger.ts` | Redaction | Clés/API/Hyperswitch, lien checkout, carte et signatures masqués | `[SÉCURITÉ]` |
 | `openapi.yaml` | Contrat | Session cookie, paiement Hyperswitch, CSRF, webhook et erreurs | `[OPENAPI]` |
@@ -98,7 +98,11 @@ Hyperswitch vérifié :
 | `HYPERSWITCH_WEBHOOK_SECRET` | En mode real | Clé HMAC webhook | `<HYPERSWITCH_WEBHOOK_SECRET>` | Démarrage refusé |
 | `HYPERSWITCH_TIMEOUT_MS` | Non | Timeout HTTP borné | `5000` | Défaut 5000 ms |
 | `PAYMENTS_RETURN_URL` | En mode real | Retour du lien hébergé | `https://cowork.example.invalid/payment-result` | Démarrage refusé |
-| `DATABASE_PATH` | Non | SQLite persistant | `/data/cowork.sqlite` | `cowork.sqlite` |
+| `DATABASE_URL` | Obligatoire avec Hyperswitch | PostgreSQL CoWork, séparé de `hyperswitch_db` | `postgresql://cowork_app:<mot-de-passe>@localhost:5433/cowork` | Démarrage refusé |
+| `HYPERSWITCH_PUBLIC_API_URL` | En mode Hyperswitch | Origine API autorisée dans la CSP navigateur | `http://localhost:8080` | Démarrage refusé |
+| `HYPERSWITCH_WEB_URL` | En mode Hyperswitch | Origine du SDK web chargée dans l’iframe | `http://localhost:9050` | Démarrage refusé |
+| `HYPERSWITCH_PUBLISHABLE_KEY` | En mode Hyperswitch | Clé publique `pk_snd_...` ou `pk_live_...` | `<pk_snd_placeholder>` | Démarrage refusé |
+| `HYPERSWITCH_PROFILE_ID` | En mode Hyperswitch | Profil Hyperswitch cible | `<profile_id_placeholder>` | Démarrage refusé |
 | `CORS_ORIGINS` | Non | Origines explicites | `https://app.cowork.example.invalid` | Origine locale par défaut |
 
 Le mode `mock` est interdit en production. Le mode `disabled` retourne `503` sans simuler de succès.
@@ -107,12 +111,12 @@ Le mode `mock` est interdit en production. Le mode `disabled` retourne `503` san
 
 | Contrôle | Implémentation vérifiée |
 |---|---|
-| Prix serveur | Montant/devise lus depuis SQLite; tout montant/devise client est rejeté |
+| Prix serveur | Montant/devise lus depuis la réservation PostgreSQL CoWork; tout montant/devise client est rejeté |
 | Anti-IDOR | Lecture/création/payment exige que `booking.userId === req.userId` |
 | CSRF/cookies | `cowork_session` HttpOnly/Secure/Strict; `cowork_csrf` non-HttpOnly/Secure/Strict; `X-CSRF-Token` |
 | CORS | Liste explicite, `credentials: true`, aucune origine `*` |
 | Zod v4 | Body, paramètres, headers et événements webhook stricts |
-| SQLite | Requêtes paramétrées et transactions pour état/réserve/événement |
+| Persistance paiement | PostgreSQL CoWork uniquement; SQLite n’est ni importé ni utilisé dans le flux paiement |
 | Webhook | HMAC-SHA512 brut, `timingSafeEqual`, fail-closed, limite 100 Kio |
 | Replay | Événements stockés par `event_id` et QR par `jti` |
 | Anti-SSRF | Schéma HTTPS; bloque credentials/IP publics en production/hosts internes; DNS rebinding à valider en staging |
@@ -171,7 +175,7 @@ Le dépôt cloné Hyperswitch n'étant pas disponible, le contrat réel a été 
 
 - Revue croisée requise entre rôles A et B avant fusion humaine.
 - Une clé sandbox réelle, son secret webhook et un compte staging sont nécessaires pour un test bout-en-bout.
-- PostgreSQL est présent dans Docker Compose mais l'application utilise actuellement SQLite; migrer les transactions avant de qualifier PostgreSQL comme backend de paiement.
+- Le mode `hyperswitch` refuse le démarrage sans `DATABASE_URL` PostgreSQL valide; les modes unitaires `mock`/`disabled` gardent leurs dépôts mémoire injectés.
 - TLS, rotation de clés, Key Vault/KMS et DNS rebinding doivent être vérifiés en staging.
 - Captures navigateur et preuve ZAP non réalisées dans cet environnement.
 - Aucun push, commit, PR, merge ou modification de `main` n'est effectué par cette documentation.

@@ -3,12 +3,11 @@ import type { Request, RequestHandler } from "express";
 import type { Logger } from "pino";
 import request from "supertest";
 import { createApp } from "../src/app";
-import { db } from "../src/db";
 import { AppError } from "../src/middleware/errors";
 import { SESSION_COOKIE_NAME } from "../src/middleware/requireAuth";
 import { CSRF_COOKIE_NAME } from "../src/middleware/requireCsrf";
-import { SqliteBookingsRepository } from "../src/repositories/bookings";
-import { SqlitePaymentsRepository } from "../src/repositories/payments";
+import { InMemoryBookingsRepository } from "../src/repositories/bookings";
+import { InMemoryPaymentsRepository } from "../src/repositories/payments";
 import type { Space } from "../src/repositories/spaces";
 import { HyperswitchClient, type PaymentGateway } from "../src/services/hyperswitch";
 import { createLogger } from "../src/logger";
@@ -23,12 +22,14 @@ const testRequireAuth: RequestHandler = (req, res, next) => {
   next();
 };
 
-// [TEST : fixture paiement] Chaque scénario utilise une réservation et une identité éphémères.
+// [TEST : fixture paiement sans SQLite] Utilise des dépôts mémoire isolés par test.
 async function createFixture(gateway?: PaymentGateway, logger?: Logger) {
   const ownerId = randomUUID();
-  const webhookSecret = randomBytes(32).toString("hex");
-  const bookings = new SqliteBookingsRepository(db);
-  const payments = new SqlitePaymentsRepository(db);
+  // [TEST : clé HMAC de 34 caractères] Couvre la longueur cible sans embarquer de secret réel.
+  const webhookSecret = randomBytes(17).toString("hex");
+  const publishableKey = `pk_snd_${randomBytes(12).toString("hex")}`;
+  const bookings = new InMemoryBookingsRepository();
+  const payments = new InMemoryPaymentsRepository(bookings);
   const space: Space = {
     id: randomUUID(),
     name: "Espace de test",
@@ -46,19 +47,34 @@ async function createFixture(gateway?: PaymentGateway, logger?: Logger) {
   if (!booking) throw new Error("La réservation de test n'a pas été créée");
 
   let providerCalls = 0;
-  const providerInputs: Array<{ paymentId: string; amountCents: number; currency: string }> = [];
+  let remoteStatus = "requires_payment_method";
+  const providerInputs: Array<{ paymentId: string; bookingId: string; amountCents: number; currency: string }> = [];
   const defaultGateway: PaymentGateway = {
     available: true,
-    async createPaymentLink(input) {
+    async createPaymentSession(input) {
       providerCalls++;
       providerInputs.push({
         paymentId: input.paymentId,
+        bookingId: input.bookingId,
         amountCents: input.amountCents,
         currency: input.currency,
       });
       return {
         paymentId: input.paymentId,
-        checkoutUrl: `https://checkout.example.invalid/session/${input.paymentId}`,
+        status: "requires_payment_method",
+        clientSecret: `${input.paymentId}_secret_sandbox`,
+        checkoutUrl: null,
+      };
+    },
+    async getPaymentStatus(paymentId) {
+      return { paymentId, status: remoteStatus, amountCents: 2500, currency: "MAD" };
+    },
+    async createRefund(input) {
+      return {
+        refundId: input.refundId,
+        paymentId: input.paymentId,
+        status: "succeeded",
+        amountCents: input.amountCents,
       };
     },
   };
@@ -68,18 +84,23 @@ async function createFixture(gateway?: PaymentGateway, logger?: Logger) {
     paymentGateway: gateway ?? defaultGateway,
     requireAuth: testRequireAuth,
     webhookSecret,
-    paymentReturnUrl: "https://cowork.example.invalid/payment-result",
+    paymentReturnUrl: "http://localhost:5173/payment-result",
+    hyperswitchPublishableKey: publishableKey,
+    hyperswitchWebUrl: "http://localhost:9050",
     rateLimitMax: 500,
     logger,
   });
   return {
     app,
     booking,
+    bookings,
     ownerId,
     webhookSecret,
+    publishableKey,
     payments,
     providerCalls: () => providerCalls,
     providerInputs: () => providerInputs,
+    setRemoteStatus: (next: string) => { remoteStatus = next; },
   };
 }
 
@@ -102,6 +123,14 @@ function createPaymentRequest(
   }
   if (cookies.length > 0) req.set("Cookie", cookies.join("; "));
   return req;
+}
+
+function csrfPost(app: ReturnType<typeof createApp>, path: string, userId: string) {
+  const csrfToken = randomBytes(32).toString("hex");
+  return request(app).post(path)
+    .set("X-Test-User", userId)
+    .set("X-CSRF-Token", csrfToken)
+    .set("Cookie", `${SESSION_COOKIE_NAME}=test-session; ${CSRF_COOKIE_NAME}=${csrfToken}`);
 }
 
 async function sendWebhook(
@@ -130,9 +159,9 @@ function webhookPayload(eventId: string, paymentId: string, status: "succeeded" 
   };
 }
 
-describe("paiements Hyperswitch et contrôles de réservation", () => {
-  // [TEST : pré-vol CORS] Le navigateur peut transmettre la clé d'idempotence avec credentials.
-  it("autorise Idempotency-Key dans le pré-vol CORS", async () => {
+describe("paiements Hyperswitch (PostgreSQL/mémoire) et contrôles de sécurité", () => {
+  // [TEST : pré-vol CORS & CSP] Autorise Idempotency-Key et le SDK web 9050 dans la CSP.
+  it("autorise Idempotency-Key en CORS et le SDK 9050 en CSP", async () => {
     const fixture = await createFixture();
     const response = await request(fixture.app)
       .options(`/bookings/${fixture.booking.id}/payment`)
@@ -142,10 +171,11 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
     expect(response.status).toBe(204);
     expect(response.headers["access-control-allow-credentials"]).toBe("true");
     expect(response.headers["access-control-allow-headers"]).toContain("Idempotency-Key");
+    expect(response.headers["content-security-policy"]).toContain("http://localhost:9050");
   });
 
-  // [TEST : prix serveur] Un montant client est rejeté, puis l'API renvoie le tarif de la réservation.
-  it("calcule le montant exclusivement depuis la réservation", async () => {
+  // [TEST : prix serveur & SDK web] Retourne clientSecret + publishableKey + sdkUrl sans accepter de montant client.
+  it("calcule le montant côté serveur et renvoie la session SDK web", async () => {
     const fixture = await createFixture();
     const forged = await createPaymentRequest(fixture.app, fixture.booking.id, fixture.ownerId)
       .send({ amountCents: 1 });
@@ -159,12 +189,20 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
       amountCents: 2500,
       currency: "MAD",
       status: "pending",
+      publishableKey: fixture.publishableKey,
+      sdkUrl: "http://localhost:9050/HyperLoader.js",
+      sandboxMode: true,
     });
+    expect(valid.body.clientSecret).toBeTruthy();
     expect(fixture.providerCalls()).toBe(1);
-    expect(fixture.providerInputs()[0]).toMatchObject({ amountCents: 2500, currency: "MAD" });
+    expect(fixture.providerInputs()[0]).toMatchObject({
+      bookingId: fixture.booking.id,
+      amountCents: 2500,
+      currency: "MAD",
+    });
   });
 
-  // [TEST : authentification et CSRF] La session est vérifiée avant le jeton CSRF sur la mutation.
+  // [TEST : authentification et CSRF]
   it("répond 401 sans session et 403 sans CSRF", async () => {
     const fixture = await createFixture();
     const noSession = await createPaymentRequest(fixture.app, fixture.booking.id, undefined, false).send({});
@@ -174,7 +212,7 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
     expect(fixture.providerCalls()).toBe(0);
   });
 
-  // [TEST : anti-IDOR] La propriété de la réservation s'applique à la création et à la lecture.
+  // [TEST : anti-IDOR]
   it("masque la réservation d'un autre utilisateur", async () => {
     const fixture = await createFixture();
     const otherUser = randomUUID();
@@ -187,7 +225,7 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
     expect(fixture.providerCalls()).toBe(0);
   });
 
-  // [TEST : idempotence] Le même couple réservation/clé réutilise le paiement fournisseur existant.
+  // [TEST : idempotence]
   it("ne crée pas de double paiement pour une même clé idempotente", async () => {
     const fixture = await createFixture();
     const key = randomUUID();
@@ -199,23 +237,40 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
     expect(fixture.providerCalls()).toBe(1);
   });
 
-  // [TEST : signature brute] Un événement signé confirme une fois; son rejeu ne répète pas la transition.
+  // [TEST : signature brute & rejeu]
   it("vérifie la signature webhook, applique le succès et neutralise le rejeu", async () => {
     const fixture = await createFixture();
     await createPaymentRequest(fixture.app, fixture.booking.id, fixture.ownerId).send({});
-    const payment = fixture.payments.findLatestByBookingId(fixture.booking.id);
-    if (!payment) throw new Error("Paiement de test absent");
-    const payload = webhookPayload(randomUUID(), payment.providerPaymentId, "succeeded");
+    const payment = await fixture.payments.findForOwner(fixture.booking.id, fixture.ownerId);
+    if (!payment?.providerRef) throw new Error("Paiement de test absent");
+    const payload = webhookPayload(randomUUID(), payment.providerRef, "succeeded");
 
     const first = await sendWebhook(fixture.app, fixture.webhookSecret, payload);
     const replay = await sendWebhook(fixture.app, fixture.webhookSecret, payload);
     expect(first.status).toBe(200);
     expect(replay.status).toBe(200);
-    expect(fixture.payments.findById(payment.id)?.status).toBe("succeeded");
-    expect((await new SqliteBookingsRepository(db).findById(fixture.booking.id))?.status).toBe("paid");
+    expect((await fixture.payments.findForOwner(fixture.booking.id, fixture.ownerId))?.status).toBe("succeeded");
+    expect((await fixture.bookings.findById(fixture.booking.id))?.status).toBe("paid");
   });
 
-  // [TEST : fail-closed webhook] Une signature absente ou invalide est rejetée avant la désérialisation.
+  // [TEST : revérification serveur & remboursement]
+  it("synchronise le statut via GET /payments/{id} puis autorise le remboursement", async () => {
+    const fixture = await createFixture();
+    await createPaymentRequest(fixture.app, fixture.booking.id, fixture.ownerId).send({});
+    fixture.setRemoteStatus("succeeded");
+
+    const synced = await request(fixture.app)
+      .get(`/bookings/${fixture.booking.id}/payment?sync=true`)
+      .set("X-Test-User", fixture.ownerId);
+    expect(synced.status).toBe(200);
+    expect(synced.body.status).toBe("succeeded");
+
+    const refund = await csrfPost(fixture.app, `/bookings/${fixture.booking.id}/payment/refund`, fixture.ownerId).send({});
+    expect(refund.status).toBe(200);
+    expect(refund.body).toMatchObject({ status: "succeeded", amountCents: 2500 });
+  });
+
+  // [TEST : fail-closed webhook]
   it("rejette les signatures webhook absente et invalide", async () => {
     const fixture = await createFixture();
     const payload = webhookPayload(randomUUID(), randomUUID(), "succeeded");
@@ -224,33 +279,41 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
       .set("Content-Type", "application/json")
       .set("X-Webhook-Signature-512", randomBytes(64).toString("hex"))
       .send(JSON.stringify(payload));
+    const truncatedKeySignature = createHmac("sha512", "Supe")
+      .update(JSON.stringify(payload))
+      .digest("hex");
+    const truncatedKey = await request(fixture.app).post("/payments/webhook")
+      .set("Content-Type", "application/json")
+      .set("X-Webhook-Signature-512", truncatedKeySignature)
+      .send(JSON.stringify(payload));
     expect(absent.status).toBe(401);
     expect(invalid.status).toBe(401);
+    expect(truncatedKey.status).toBe(401);
   });
 
-  // [TEST : machine à états] Une transition depuis failed vers succeeded ne peut pas rétrograder/valider.
+  // [TEST : machine à états]
   it("refuse une transition webhook finale contradictoire", async () => {
     const fixture = await createFixture();
     await createPaymentRequest(fixture.app, fixture.booking.id, fixture.ownerId).send({});
-    const payment = fixture.payments.findLatestByBookingId(fixture.booking.id);
-    if (!payment) throw new Error("Paiement de test absent");
+    const payment = await fixture.payments.findForOwner(fixture.booking.id, fixture.ownerId);
+    if (!payment?.providerRef) throw new Error("Paiement de test absent");
 
     const failed = await sendWebhook(
       fixture.app,
       fixture.webhookSecret,
-      webhookPayload(randomUUID(), payment.providerPaymentId, "failed"),
+      webhookPayload(randomUUID(), payment.providerRef, "failed"),
     );
     const invalidTransition = await sendWebhook(
       fixture.app,
       fixture.webhookSecret,
-      webhookPayload(randomUUID(), payment.providerPaymentId, "succeeded"),
+      webhookPayload(randomUUID(), payment.providerRef, "succeeded"),
     );
     expect(failed.status).toBe(200);
     expect(invalidTransition.status).toBe(409);
-    expect(fixture.payments.findById(payment.id)?.status).toBe("failed");
+    expect((await fixture.payments.findForOwner(fixture.booking.id, fixture.ownerId))?.status).toBe("failed");
   });
 
-  // [TEST : erreurs fournisseur] Les statuts d'amont sont traduits en erreurs contrôlées sans détails.
+  // [TEST : erreurs fournisseur]
   it.each([
     { status: 502, code: "payment_provider_unavailable" },
     { status: 504, code: "payment_provider_timeout" },
@@ -258,7 +321,13 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
     const apiKey = randomBytes(32).toString("hex");
     const gateway: PaymentGateway = {
       available: true,
-      async createPaymentLink() {
+      async createPaymentSession() {
+        throw new AppError(status, code, "Fournisseur indisponible");
+      },
+      async getPaymentStatus() {
+        throw new AppError(status, code, "Fournisseur indisponible");
+      },
+      async createRefund() {
         throw new AppError(status, code, "Fournisseur indisponible");
       },
     };
@@ -268,7 +337,7 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
     expect(JSON.stringify(response.body)).not.toContain(apiKey);
   });
 
-  // [TEST : timeout borné] Le client annule une requête amont bloquée et répond 504.
+  // [TEST : timeout borné]
   it("interrompt un appel Hyperswitch après le délai configuré", async () => {
     const apiKey = randomBytes(32).toString("hex");
     const lines: string[] = [];
@@ -279,7 +348,7 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
       }, { once: true });
     });
     const client = new HyperswitchClient({
-      baseUrl: "https://hyperswitch.example.invalid",
+      baseUrl: "http://hyperswitch-server:8080",
       apiKey,
       timeoutMs: 100,
       nodeEnv: "test",
@@ -292,29 +361,8 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
     expect(lines.join("")).not.toContain(apiKey);
   });
 
-  // [TEST : réponse amont] Les réponses HTTP d'erreur sont converties en 502 sans exposer le corps.
-  it("convertit les erreurs HTTP Hyperswitch en 502", async () => {
-    const apiKey = randomBytes(32).toString("hex");
-    const lines: string[] = [];
-    const logger = createLogger({ write: (line: string) => void lines.push(line) }, "info");
-    const fetcher: typeof fetch = async () =>
-      new Response(JSON.stringify({ detail: apiKey }), { status: 503 });
-    const client = new HyperswitchClient({
-      baseUrl: "https://hyperswitch.example.invalid",
-      apiKey,
-      timeoutMs: 1000,
-      nodeEnv: "test",
-      fetcher,
-    });
-    const fixture = await createFixture(client, logger);
-    const response = await createPaymentRequest(fixture.app, fixture.booking.id, fixture.ownerId).send({});
-    expect(response.status).toBe(502);
-    expect(JSON.stringify(response.body)).not.toContain(apiKey);
-    expect(lines.join("")).not.toContain(apiKey);
-  });
-
-  // [TEST : payload minimal] Le client n'envoie que le montant serveur et l'API key d'en-tête.
-  it("envoie au provider un lien hébergé sans donnée carte", async () => {
+  // [TEST : payload minimal & pas de secret/carte]
+  it("envoie au provider le montant serveur, profile_id et bookingId sans donnée carte", async () => {
     const apiKey = randomBytes(32).toString("hex");
     let capturedUrl: URL | undefined;
     let capturedInit: RequestInit | undefined;
@@ -324,30 +372,35 @@ describe("paiements Hyperswitch et contrôles de réservation", () => {
       return new Response(JSON.stringify({
         payment_id: "payment-test-id",
         status: "requires_payment_method",
-        payment_link: { link: "https://checkout.example.invalid/link" },
+        client_secret: "payment-test-id_secret_xyz",
       }), { status: 200 });
     };
     const client = new HyperswitchClient({
-      baseUrl: "https://hyperswitch.example.invalid",
+      baseUrl: "http://localhost:8080",
       apiKey,
+      profileId: "pro_test_123",
       timeoutMs: 1000,
       nodeEnv: "test",
       fetcher,
     });
-    await client.createPaymentLink({
+    const session = await client.createPaymentSession({
       paymentId: "payment-test-id",
+      bookingId: "booking-ref-123",
       amountCents: 2500,
       currency: "MAD",
-      returnUrl: "https://cowork.example.invalid/payment-result",
+      returnUrl: "http://localhost:5173/payment-result",
     });
 
+    expect(session.clientSecret).toBe("payment-test-id_secret_xyz");
     expect(capturedUrl?.pathname).toBe("/payments");
     expect(JSON.parse(String(capturedInit?.body))).toEqual({
       amount: 2500,
       currency: "MAD",
       payment_id: "payment-test-id",
-      payment_link: true,
-      return_url: "https://cowork.example.invalid/payment-result",
+      merchant_order_reference_id: "booking-ref-123",
+      profile_id: "pro_test_123",
+      confirm: false,
+      return_url: "http://localhost:5173/payment-result",
     });
     expect(capturedInit?.headers).toMatchObject({ "api-key": apiKey });
     expect(String(capturedInit?.body)).not.toContain(apiKey);

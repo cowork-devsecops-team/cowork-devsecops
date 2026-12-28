@@ -2,8 +2,7 @@ import request from "supertest";
 import { createHmac, randomBytes } from "node:crypto";
 import { createApp } from "../src/app";
 import { createLogger } from "../src/logger";
-import { db } from "../src/db";
-import { SqlitePaymentsRepository } from "../src/repositories/payments";
+import { InMemoryPaymentsRepository } from "../src/repositories/payments";
 
 // Correction du defaut trouve par ZAP (regle 90022) : un corps de requete invalide
 // doit donner une erreur CLIENT (4xx), jamais une erreur serveur (500).
@@ -15,7 +14,7 @@ function capture() {
 
 describe("corps de requete invalide (defaut trouve par ZAP)", () => {
   const webhookSecret = randomBytes(32).toString("hex");
-  const app = createApp({ webhookSecret, payments: new SqlitePaymentsRepository(db) });
+  const app = createApp({ webhookSecret, payments: new InMemoryPaymentsRepository() });
   const post = (body: string) => {
     const signature = createHmac("sha512", webhookSecret).update(body).digest("hex");
     return request(app).post("/payments/webhook")

@@ -8,25 +8,40 @@ import { PgUsersRepository } from "./repositories/pg-users";
 import { createAuthRouter } from "./routes/auth";
 import { createRequireAuth } from "./middleware/requireAuth";
 import { requireRole } from "./middleware/requireRole";
-import { db } from "./db";
 import { SqliteBookingsRepository } from "./repositories/bookings";
-import { SqliteUsersRepository } from "./repositories/sqlite-users";
-import { SqlitePaymentsRepository } from "./repositories/payments";
+import { InMemoryPaymentsRepository, PgPaymentsRepository } from "./repositories/payments";
 import { SqliteScanStore } from "./services/qr";
 import { InMemorySpacesRepository } from "./repositories/spaces";
 import { logger } from "./logger";
 
 const pool = createPool(config);
-const bookings = pool ? new PgBookingsRepository(pool) : new SqliteBookingsRepository(db);
-const spaces = pool ? new PgSpacesRepository(pool) : new InMemorySpacesRepository();
-const scanStore = pool ? new PgScanStore(pool) : new SqliteScanStore(db);
-const users = pool ? new PgUsersRepository(pool) : new SqliteUsersRepository();
+// [SÉCURITÉ : SQLite conditionnelle] Ne charge db.ts qu'en mode local sans DATABASE_URL :
+// son import ouvre immédiatement le fichier SQLite, qui ne doit jamais être créé avec PostgreSQL.
+const localRepositories = pool ? undefined : (() => {
+  // require() volontairement différé : src/db.ts ouvre cowork.sqlite au chargement.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { db } = require("./db") as typeof import("./db");
+  // sqlite-users importe db.ts : require() différé pour la même raison.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { SqliteUsersRepository } = require("./repositories/sqlite-users") as typeof import("./repositories/sqlite-users");
+  const bookings = new SqliteBookingsRepository(db);
+  return {
+    bookings,
+    spaces: new InMemorySpacesRepository(),
+    scanStore: new SqliteScanStore(db),
+    users: new SqliteUsersRepository(),
+    payments: new InMemoryPaymentsRepository(bookings),
+  };
+})();
+const bookings = pool ? new PgBookingsRepository(pool) : localRepositories!.bookings;
+const spaces = pool ? new PgSpacesRepository(pool) : localRepositories!.spaces;
+const scanStore = pool ? new PgScanStore(pool) : localRepositories!.scanStore;
+const users = pool ? new PgUsersRepository(pool) : localRepositories!.users;
 const requireAuthMw = createRequireAuth(users);
 const authRouter = createAuthRouter({ users, requireAuth: requireAuthMw });
-// [SÉCURITÉ : câblage] PostgreSQL pour les données quand DATABASE_URL est configurée ;
-// repli SQLite mémoire/fichier en dev et tests. Les paiements restent sur SQLite jusqu'à
-// l'integration du dépôt PostgreSQL dédié (suivi séparé).
-const payments = new SqlitePaymentsRepository(db);
+// [SÉCURITÉ : PostgreSQL uniquement pour les paiements] Aucun repli SQLite : PgPaymentsRepository
+// dès que DATABASE_URL est configurée, sinon dépôt mémoire éphémère en dev local sans DB.
+const payments = pool ? new PgPaymentsRepository(pool) : localRepositories!.payments;
 
 const app = createApp({
   bookings,

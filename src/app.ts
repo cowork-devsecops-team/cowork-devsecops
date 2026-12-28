@@ -18,19 +18,20 @@ import { notFound, errorHandler } from "./middleware/errors";
 import { requireCsrf } from "./middleware/requireCsrf";
 import { InMemoryBookingsRepository, type BookingsRepository } from "./repositories/bookings";
 import { InMemorySpacesRepository, type SpacesRepository } from "./repositories/spaces";
-import { SqlitePaymentsRepository } from "./repositories/payments";
+import { InMemoryPaymentsRepository, type PaymentsRepository } from "./repositories/payments";
 import { InMemoryScanStore, type ScanStore } from "./services/qr";
 import { createPaymentGateway, type PaymentGateway } from "./services/hyperswitch";
-import { db } from "./db";
 
 // [FIX : intégration des services] Conserve l'injection utilisée par les tests et les routes réservées.
 export interface AppDependencies {
   requireAuth?: RequestHandler;
   bookings?: BookingsRepository;
-  payments?: SqlitePaymentsRepository;
+  payments?: PaymentsRepository;
   paymentGateway?: PaymentGateway;
   webhookSecret?: string;
   paymentReturnUrl?: string;
+  hyperswitchPublishableKey?: string;
+  hyperswitchWebUrl?: string;
   spaces?: SpacesRepository;
   bookingRateLimit?: RateLimitRequestHandler;
   scanStore?: ScanStore;
@@ -49,11 +50,13 @@ export function createApp(deps: AppDependencies = {}) {
   const bookings = deps.bookings ?? new InMemoryBookingsRepository();
   const spaces = deps.spaces ?? new InMemorySpacesRepository();
   const scanStore = deps.scanStore ?? new InMemoryScanStore();
-  const payments = deps.payments ?? new SqlitePaymentsRepository(db);
+  // [SÉCURITÉ : zéro SQLite côté paiement] PostgreSQL est injecté par server.ts ; le repli local/test est mémoire.
+  const payments = deps.payments ?? new InMemoryPaymentsRepository(bookings);
   const paymentGateway = deps.paymentGateway ?? createPaymentGateway({
     mode: config.paymentsMode,
     baseUrl: config.hyperswitchBaseUrl,
     apiKey: config.hyperswitchApiKey,
+    profileId: config.hyperswitchProfileId,
     timeoutMs: config.hyperswitchTimeoutMs,
     nodeEnv: config.nodeEnv,
   });
@@ -65,7 +68,27 @@ export function createApp(deps: AppDependencies = {}) {
   // En premier : même les requêtes refusées plus loin (CORS, 429) sont journalisées.
   app.use(requestLogger(requestLog));
   app.use(metricsMiddleware);
-  app.use(helmet());
+  // [SÉCURITÉ : CSP stricte] Autorise uniquement les origines explicites du SDK web (9050) et API (8080) Hyperswitch.
+  const hsOrigins = [
+    deps.hyperswitchWebUrl ?? config.hyperswitchWebUrl,
+    config.hyperswitchPublicApiUrl,
+    config.nodeEnv !== "production" ? config.hyperswitchBaseUrl : undefined,
+  ].filter((value): value is string => Boolean(value)).map((value) => {
+    try { return new URL(value).origin; } catch { return ""; }
+  }).filter(Boolean);
+  const sdkOriginSet = Array.from(new Set(hsOrigins));
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", ...sdkOriginSet],
+        frameSrc: ["'self'", ...sdkOriginSet],
+        connectSrc: ["'self'", ...sdkOriginSet],
+        imgSrc: ["'self'", "data:"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+      },
+    },
+  }));
   app.use(cors({
     origin: config.corsOrigins,
     credentials: true,
@@ -100,6 +123,9 @@ export function createApp(deps: AppDependencies = {}) {
     requireAuth: deps.requireAuth,
     requireCsrf,
     returnUrl: deps.paymentReturnUrl ?? config.paymentsReturnUrl,
+    publishableKey: deps.hyperswitchPublishableKey ?? config.hyperswitchPublishableKey,
+    hyperswitchWebUrl: deps.hyperswitchWebUrl ?? config.hyperswitchWebUrl,
+    sandboxMode: config.nodeEnv !== "production" || (deps.hyperswitchPublishableKey ?? config.hyperswitchPublishableKey ?? "").startsWith("pk_snd_"),
   }));
   app.use("/bookings", createBookingQrRouter({ bookings, requireAuth: deps.requireAuth }));
 

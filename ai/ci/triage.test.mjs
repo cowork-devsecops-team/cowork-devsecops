@@ -2,7 +2,7 @@
 // Lancer avec : node --test ai/ci
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { masquer, valider } from "./triage.mjs";
+import { masquer, valider, contientSecret } from "./triage.mjs";
 
 function reponseGemini(partielle) {
   const v = {
@@ -55,4 +55,14 @@ test("masquage IPv6 : ne masque pas une heure (faux positif evite)", () => {
 
 test("masquage IPv4 toujours fonctionnel", () => {
   assert.equal(masquer("ip 192.168.1.1 vue"), "ip [MASQUE:IP] vue");
+});
+
+test("un faux secret (cle AWS) est detecte et doit etre bloque avant l'envoi a Gemini", () => {
+  const alerteAvecFauxSecret = { description: "cle trouvee : AKIAABCDEFGHIJKLMNOP dans le code" };
+  assert.equal(contientSecret(alerteAvecFauxSecret), true);
+});
+
+test("une alerte normale (sans secret) n'est pas bloquee", () => {
+  const alerteNormale = { description: "injection SQL possible sur routes/search.ts:23" };
+  assert.equal(contientSecret(alerteNormale), false);
 });

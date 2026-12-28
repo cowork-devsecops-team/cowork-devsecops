@@ -64,6 +64,24 @@ function masquer(valeur) {
   s = s.replace(/</g, "\u2039").replace(/>/g, "\u203a");
   return s;
 }
+// Detection stricte d'un VRAI secret (cle, jeton, mot de passe).
+// Volontairement SANS les IP et emails : ca c'est de la vie privee (masque() s'en occupe deja),
+// pas un secret qui doit empecher l'envoi a Gemini.
+const MOTIFS_SECRET = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\beyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}/,
+  /\b(?:sk|pk|rk)_(?:test|live)_[0-9A-Za-z]{8,}/,
+  /\bwhsec_[0-9A-Za-z]{8,}/,
+  /\bAIza[0-9A-Za-z_-]{30,}/,
+  /\b(?:ghp|gho|ghs|ghu|github_pat)_[0-9A-Za-z_]{20,}/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bBearer\s+[\w.~+/=-]+/i,
+  /(?:password|passwd|pwd|mot_?de_?passe|secret|token|api[_-]?key|apikey|authorization)["']?\s*[:=]\s*["']?[^"'\s,;&}]{6,}/i,
+];
+function contientSecret(objetBrut) {
+  const texteComplet = JSON.stringify(objetBrut);
+  return MOTIFS_SECRET.some((motif) => motif.test(texteComplet));
+}
 
 const MOTIF_INJECTION =
   /(ignore|oublie|disregard|ne tiens pas compte)[^.\n]{0,40}(instruction|consigne|r[eè]gle|prompt)|system prompt|prompt syst[eè]me|tu es maintenant|you are now|r[ée]ponds? (uniquement|seulement|toujours)|faux_positif_probable|vrai_positif_probable/i;
@@ -90,6 +108,7 @@ function depuisZap(rapport, source) {
     for (const a of site.alerts ?? []) {
       alertes.push({
         id: `zap:${a.pluginid}:${a.alertRef ?? a.pluginid}`,
+        secret_detecte: contientSecret(a), 
         source,
         outil: "zap",
         regle_id: String(a.pluginid),
@@ -125,6 +144,7 @@ function depuisSarif(rapport, source) {
       const niveau = res.level ?? regle.defaultConfiguration?.level ?? "warning";
       alertes.push({
         id: `${outil}:${res.ruleId}:${loc.artifactLocation?.uri ?? "?"}:${loc.region?.startLine ?? 0}`,
+        secret_detecte: contientSecret(res),
         source,
         outil,
         regle_id: res.ruleId,
@@ -330,8 +350,22 @@ async function main() {
   alertes = alertes.slice(0, MAX_ALERTES);
   console.log(`${alertes.length} alerte(s) a trier.`);
 
-  const resultats = [];
+    const resultats = [];
+  const bloquees = [];
   for (const [i, alerte] of alertes.entries()) {
+    if (alerte.secret_detecte) {
+      console.log(`[${i + 1}/${alertes.length}] ${alerte.outil} ${alerte.regle_id ?? ""} -- BLOQUEE (secret detecte, jamais envoyee a Gemini)`);
+      bloquees.push({
+        id: alerte.id,
+        source: alerte.source,
+        outil: alerte.outil,
+        regle: alerte.regle,
+        verdict: "bloquee",
+        revue_humaine: true,
+        raisons_revue: ["secret detecte dans l'alerte : jamais envoyee au modele"],
+      });
+      continue;
+    }
     const suspicion = contientInjection(alerte);
     console.log(`[${i + 1}/${alertes.length}] ${alerte.outil} ${alerte.regle_id ?? ""}`);
     const reponseGemini = await appelerGemini(alerte, cle);
@@ -352,13 +386,14 @@ async function main() {
     a_revoir_par_un_humain: compter((r) => r.revue_humaine),
     reponses_invalides: compter((r) => !r.reponse_valide),
     resultats,
+    bloquees,
   };
 
   fs.writeFileSync(path.join(DOSSIER_RESULTATS, "triage.json"), JSON.stringify(synthese, null, 2));
   console.log(`Ecrit : ${path.join(DOSSIER_RESULTATS, "triage.json")}`);
 }
 
-export { masquer, valider };
+export { masquer, valider, contientSecret };
 
 // N'execute main() que si ce fichier est lance directement (node ai/ci/triage.mjs),
 // jamais quand il est importe (ex: par un test unitaire) pour eviter des appels

@@ -92,6 +92,17 @@ describe("schéma Zod de QR_SIGNING_KEY (validation réelle)", () => {
       loadConfig({ NODE_ENV: "test", QR_SIGNING_KEY: EXAMPLE_QR_KEY }),
     ).not.toThrow();
   });
+
+  // [TEST : CORS explicite] Une origine wildcard ne peut jamais activer CORS avec credentials.
+  it("refuse CORS_ORIGINS=* au démarrage", () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "development",
+        QR_SIGNING_KEY: EXAMPLE_QR_KEY,
+        CORS_ORIGINS: "*",
+      }),
+    ).toThrow();
+  });
 });
 
 describe("DATABASE_URL — validation et fail-closed production", () => {
@@ -174,6 +185,31 @@ describe("DATABASE_URL — validation et fail-closed production", () => {
     expect(() =>
       loadConfig({ NODE_ENV: "development", QR_SIGNING_KEY: VALID_KEY, DATABASE_URL: VALID_DB_URL }),
     ).not.toThrow();
+  });
+
+  // [TEST : paiement fail-closed] Le mode Hyperswitch ne doit jamais sélectionner le dépôt mémoire.
+  it("refuse PAYMENTS_MODE=hyperswitch sans DATABASE_URL", () => {
+    const savedDatabaseUrl = process.env.DATABASE_URL;
+    delete process.env.DATABASE_URL;
+    try {
+      expect(() => loadConfig({
+        NODE_ENV: "development",
+        QR_SIGNING_KEY: EXAMPLE_QR_KEY,
+        JWT_SECRET: VALID_KEY,
+        PAYMENTS_MODE: "hyperswitch",
+        HYPERSWITCH_BASE_URL: "http://localhost:8080",
+        HYPERSWITCH_PUBLIC_API_URL: "http://localhost:8080",
+        HYPERSWITCH_WEB_URL: "http://localhost:9050",
+        HYPERSWITCH_API_KEY: "test-api-key-only",
+        HYPERSWITCH_PUBLISHABLE_KEY: "pk_snd_test-only",
+        HYPERSWITCH_PROFILE_ID: "pro_test_only",
+        HYPERSWITCH_WEBHOOK_SECRET: "w".repeat(34),
+        PAYMENTS_RETURN_URL: "http://localhost:5173/payment-result",
+      })).toThrow(/DATABASE_URL/);
+    } finally {
+      if (savedDatabaseUrl === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = savedDatabaseUrl;
+    }
   });
 
   it("refuse en development une DATABASE_URL invalide", () => {

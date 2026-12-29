@@ -1,8 +1,8 @@
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { InMemoryScanStore, signQr, verifyQr } from "../src/services/qr";
 import { verifyQrBody } from "../src/schemas/qr";
 
-const KEY = "test-only-key-test-only-key-test-only-key";
+const KEY = randomBytes(32).toString("hex");
 const NOW = 1_800_000_000;
 const slot = { bid: "booking-1", nbf: NOW, exp: NOW + 3600 };
 

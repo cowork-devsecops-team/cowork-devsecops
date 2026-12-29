@@ -18,7 +18,7 @@ import {
 } from "../middleware/requireCsrf";
 import { loginSchema, registerSchema } from "../schemas/auth";
 import { logAuthAudit } from "../auditLogger";
-import { loginRateLimitStore } from "../middleware/loginRateLimit";
+import { createLoginRateLimitStore } from "../middleware/loginRateLimit";
 import { EmailExistsError } from "../repositories/users";
 import type { UserAccount, UsersRepository } from "../repositories/users";
 
@@ -43,6 +43,8 @@ function toPublicUser(user: Pick<UserAccount, "id" | "email" | "name" | "role">)
 
 export function createAuthRouter({ users, requireAuth }: AuthRouterDeps): Router {
   const authRouter = Router();
+  // [SÉCURITÉ : store par routeur] Une instance distincte évite le partage entre apps.
+  const loginStore = createLoginRateLimitStore();
 
   authRouter.get("/csrf", (_req: Request, res: Response) => {
     const csrfToken = generateCsrfToken();
@@ -88,7 +90,7 @@ export function createAuthRouter({ users, requireAuth }: AuthRouterDeps): Router
     limit: config.loginRateLimitMax,
     standardHeaders: true,
     legacyHeaders: false,
-    store: loginRateLimitStore,
+    store: loginStore,
     handler: (req, res) => {
       logAuthAudit("AUTH_RATE_LIMITED", req, null, 429, "rate_limit_exceeded");
       res.status(429).json({

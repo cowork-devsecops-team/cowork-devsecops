@@ -104,7 +104,7 @@ jobs:
       - name: Journal de l'API en cas d'echec
         if: failure()
         run: cat api.log
-  
+
   ia-triage:
     name: ia-triage
     needs: zap

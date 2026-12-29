@@ -387,7 +387,7 @@ describe("QR d'acces — GET /bookings/:id/qr", () => {
   it("retourne 402 pour une reservation pending (paiement non confirme)", async () => {
     const { owner, bookingId } = await appWithBooking("pending");
     const res = await request(owner).get(`/bookings/${bookingId}/qr`).expect(402);
-    expect(res.body).toEqual({ error: { code: "payment_required", message: "Paiement non confirme" } });
+    expect(res.body).toEqual({ error: { code: "payment_required", message: "Paiement non confirmé" } });
   });
 
   it("delivre un token signe pour une reservation payee, avec reponse minimale", async () => {

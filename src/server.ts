@@ -8,29 +8,49 @@ import { PgUsersRepository } from "./repositories/pg-users";
 import { createAuthRouter } from "./routes/auth";
 import { createRequireAuth } from "./middleware/requireAuth";
 import { requireRole } from "./middleware/requireRole";
+import { SqliteBookingsRepository } from "./repositories/bookings";
+import { InMemoryPaymentsRepository, PgPaymentsRepository } from "./repositories/payments";
+import { SqliteScanStore } from "./services/qr";
+import { InMemorySpacesRepository } from "./repositories/spaces";
 import { logger } from "./logger";
 
 const pool = createPool(config);
-const scanStore = pool ? new PgScanStore(pool) : undefined;
-const bookings = pool ? new PgBookingsRepository(pool) : undefined;
-const spaces = pool ? new PgSpacesRepository(pool) : undefined;
-
-// Auth sur PostgreSQL quand DATABASE_URL est configurée (obligatoire en
-// production). Sans base configurée (dev local), createApp() utilise le
-// repli SQLite chargé à la demande — jamais ouvert en production.
-const users = pool ? new PgUsersRepository(pool) : undefined;
-const requireAuthMw = users ? createRequireAuth(users) : undefined;
-const authRouter = users && requireAuthMw
-  ? createAuthRouter({ users, requireAuth: requireAuthMw })
-  : undefined;
+// [SÉCURITÉ : SQLite conditionnelle] Ne charge db.ts qu'en mode local sans DATABASE_URL :
+// son import ouvre immédiatement le fichier SQLite, qui ne doit jamais être créé avec PostgreSQL.
+const localRepositories = pool ? undefined : (() => {
+  // require() volontairement différé : src/db.ts ouvre cowork.sqlite au chargement.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { db } = require("./db") as typeof import("./db");
+  // sqlite-users importe db.ts : require() différé pour la même raison.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { SqliteUsersRepository } = require("./repositories/sqlite-users") as typeof import("./repositories/sqlite-users");
+  const bookings = new SqliteBookingsRepository(db);
+  return {
+    bookings,
+    spaces: new InMemorySpacesRepository(),
+    scanStore: new SqliteScanStore(db),
+    users: new SqliteUsersRepository(),
+    payments: new InMemoryPaymentsRepository(bookings),
+  };
+})();
+const bookings = pool ? new PgBookingsRepository(pool) : localRepositories!.bookings;
+const spaces = pool ? new PgSpacesRepository(pool) : localRepositories!.spaces;
+const scanStore = pool ? new PgScanStore(pool) : localRepositories!.scanStore;
+const users = pool ? new PgUsersRepository(pool) : localRepositories!.users;
+const requireAuthMw = createRequireAuth(users);
+const authRouter = createAuthRouter({ users, requireAuth: requireAuthMw });
+// [SÉCURITÉ : PostgreSQL uniquement pour les paiements] Aucun repli SQLite : PgPaymentsRepository
+// dès que DATABASE_URL est configurée, sinon dépôt mémoire éphémère en dev local sans DB.
+const payments = pool ? new PgPaymentsRepository(pool) : localRepositories!.payments;
 
 const app = createApp({
-  scanStore,
   bookings,
   spaces,
-  authRouter,
+  scanStore,
+  payments,
   requireAuth: requireAuthMw,
-  requireManager: users ? requireRole("manager") : undefined,
+  authRouter,
+  requireManager: requireRole("manager"),
   logger,
 });
 

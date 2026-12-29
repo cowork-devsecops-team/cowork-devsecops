@@ -4,7 +4,7 @@ Au caractère Ligne:1 : 1
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (FAIL tests/bookings.test.ts:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
- 
+
   ● réservations HTTP › laisse le propriétaire lire sa réservation et répond 404 aux autres
 
     expected 404 "Not Found", got 200 "OK"
@@ -14,10 +14,10 @@ Au caractère Ligne:1 : 1
     [31m[1m>[22m[39m[90m 137 |[39m     [36mconst[39m hidden [33m=[39m [36mawait[39m request(other)[33m.[3
 9m[36mget[39m([32m`/bookings/${created.body.id}`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
      [90m     |[39m                                                                             [31m[1m^[22m[39m
-     [90m 138 |[39m     [36mconst[39m missing [33m=[39m [36mawait[39m 
+     [90m 138 |[39m     [36mconst[39m missing [33m=[39m [36mawait[39m
 request(owner)[33m.[39m[36mget[39m([32m`/bookings/${missingId}`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
      [90m 139 |[39m     expect(hidden[33m.[39mbody)[33m.[39mtoEqual(missing[33m.[39mbody)[33m;[39m
-     [90m 140 |[39m     
+     [90m 140 |[39m
 expect(hidden[33m.[39mbody[33m.[39merror[33m.[39mcode)[33m.[39mtoBe([32m"not_found"[39m)[33m;[39m[0m
 
       at Object.<anonymous> (tests/bookings.test.ts:137:77)
@@ -29,7 +29,7 @@ expect(hidden[33m.[39mbody[33m.[39merror[33m.[39mcode)[33m.[39mtoBe([32
       at localAssert (node_modules/supertest/lib/test.js:220:38)
       at Server.<anonymous> (node_modules/supertest/lib/test.js:227:13)
 
-  ● réservations HTTP › GET /bookings/{id} : UUID inexistant et UUID d'une autre réservation produisent la même 
+  ● réservations HTTP › GET /bookings/{id} : UUID inexistant et UUID d'une autre réservation produisent la même
 réponse 404
 
     expected 404 "Not Found", got 200 "OK"
@@ -38,7 +38,7 @@ réponse 404
      [90m 155 |[39m     [90m// B : UUID valide qui existe mais appartient à A[39m
     [31m[1m>[22m[39m[90m 156 |[39m     [36mconst[39m crossUser [33m=[39m [36mawait[39m request(otherApp)[3
 3m.[39m[36mget[39m([32m`/bookings/${created.body.id}`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
-     [90m     |[39m                                                                                   
+     [90m     |[39m
 [31m[1m^[22m[39m
      [90m 157 |[39m
      [90m 158 |[39m     [90m// Les deux réponses sont byte-à-byte identiques[39m
@@ -57,9 +57,9 @@ réponse 404
 
     expected 404 "Not Found", got 200 "OK"
 
-    [0m [90m 377 |[39m     [36mconst[39m { bookings[33m,[39m owner[33m,[39m bookingId } [33m=[39m 
+    [0m [90m 377 |[39m     [36mconst[39m { bookings[33m,[39m owner[33m,[39m bookingId } [33m=[39m
 [36mawait[39m appWithBooking([32m"paid"[39m)[33m;[39m
-     [90m 378 |[39m     [36mconst[39m other [33m=[39m createApp({ requireAuth[33m:[39m 
+     [90m 378 |[39m     [36mconst[39m other [33m=[39m createApp({ requireAuth[33m:[39m
 requireUser(otherId)[33m,[39m bookings })[33m;[39m
     [31m[1m>[22m[39m[90m 379 |[39m     [36mconst[39m idor [33m=[39m [36mawait[39m request(other)[33m.[39m
 [36mget[39m([32m`/bookings/${bookingId}/qr`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
@@ -67,7 +67,7 @@ requireUser(otherId)[33m,[39m bookings })[33m;[39m
      [90m 380 |[39m     [36mconst[39m missing [33m=[39m [36mawait[39m request(owner)[33m.[39m[36mget[39m([
 32m`/bookings/${unknownUuid}/qr`[39m)[33m.[39mexpect([35m404[39m)[33m;[39m
      [90m 381 |[39m     expect(idor[33m.[39mbody)[33m.[39mtoEqual(missing[33m.[39mbody)[33m;[39m
-     [90m 382 |[39m     
+     [90m 382 |[39m
 expect(idor[33m.[39mbody[33m.[39merror[33m.[39mcode)[33m.[39mtoBe([32m"not_found"[39m)[33m;[39m[0m
 
       at Object.<anonymous> (tests/bookings.test.ts:379:72)

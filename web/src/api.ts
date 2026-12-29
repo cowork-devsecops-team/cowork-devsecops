@@ -28,10 +28,15 @@ export interface Booking {
 export interface BookingPayment {
   id: string;
   bookingId: string;
+  paymentId?: string | null;
   amountCents: number;
   currency: string;
   status: string;
   checkoutUrl: string | null;
+  clientSecret?: string;
+  publishableKey?: string;
+  sdkUrl?: string;
+  sandboxMode?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -82,11 +87,16 @@ function isBookingPayment(value: unknown): value is BookingPayment {
   return (
     typeof value.id === 'string' &&
     typeof value.bookingId === 'string' &&
+    (value.paymentId === undefined || value.paymentId === null || typeof value.paymentId === 'string') &&
     typeof value.amountCents === 'number' &&
     Number.isSafeInteger(value.amountCents) &&
     typeof value.currency === 'string' &&
     typeof value.status === 'string' &&
-    (typeof value.checkoutUrl === 'string' || value.checkoutUrl === null)
+    (typeof value.checkoutUrl === 'string' || value.checkoutUrl === null) &&
+    (value.clientSecret === undefined || typeof value.clientSecret === 'string') &&
+    (value.publishableKey === undefined || typeof value.publishableKey === 'string') &&
+    (value.sdkUrl === undefined || typeof value.sdkUrl === 'string') &&
+    (value.sandboxMode === undefined || typeof value.sandboxMode === 'boolean')
   );
 }
 
@@ -185,9 +195,13 @@ export async function createBookingPayment(
   return data;
 }
 
-export async function getBookingPayment(bookingId: string): Promise<BookingPayment | null> {
+export async function getBookingPayment(
+  bookingId: string,
+  options?: { sync?: boolean },
+): Promise<BookingPayment | null> {
+  const query = options?.sync ? '?sync=true' : '';
   const response = await fetch(
-    `${API_BASE}/bookings/${encodeURIComponent(bookingId)}/payment`,
+    `${API_BASE}/bookings/${encodeURIComponent(bookingId)}/payment${query}`,
     { credentials: 'include' },
   );
   if (response.status === 404) return null;

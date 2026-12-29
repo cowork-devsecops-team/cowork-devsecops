@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createBooking,
   createBookingPayment,
@@ -11,6 +11,7 @@ import {
   type BookingPayment,
   type Space,
 } from '../api';
+import { HyperswitchCheckout } from '../components/HyperswitchCheckout';
 import { RouterLink } from '../router';
 import type { AuthUser } from './LoginPage';
 
@@ -169,8 +170,9 @@ export function PaymentPage({ user }: PaymentPageProps) {
       idempotencyKey.current ??= crypto.randomUUID();
       const created = await createBookingPayment(booking.id, idempotencyKey.current);
       setPayment(created);
-      if (!created.checkoutUrl) {
-        setNotice('Aucun lien de paiement hébergé n’a été retourné. Vérifie que le serveur utilise le mode Hyperswitch sandbox.');
+      const hasSdkSession = Boolean(created.clientSecret && created.publishableKey && created.sdkUrl);
+      if (!hasSdkSession && !created.checkoutUrl) {
+        setNotice('Aucune session de paiement n’a été retournée. Vérifie que le serveur utilise PAYMENTS_MODE=hyperswitch.');
       }
     } catch (paymentError) {
       setError(errorMessage(paymentError));
@@ -179,21 +181,34 @@ export function PaymentPage({ user }: PaymentPageProps) {
     }
   };
 
-  const handleRefreshPayment = async () => {
+  // [SÉCURITÉ : revérification serveur] sync=true interroge Hyperswitch côté serveur
+  // avant de mettre à jour le statut local du paiement et de la réservation.
+  const handleRefreshPayment = useCallback(async (sync = false) => {
     if (!booking) return;
     setAction('refresh');
     setError(null);
     setNotice(null);
     try {
-      const current = await getBookingPayment(booking.id);
+      const current = await getBookingPayment(booking.id, { sync });
       setPayment(current);
+      const refreshedBooking = await getBooking(booking.id);
+      setBooking(refreshedBooking);
       setNotice(current ? `Statut du paiement : ${current.status}.` : 'Aucun paiement n’a encore été créé.');
     } catch (refreshError) {
       setError(errorMessage(refreshError));
     } finally {
       setAction(null);
     }
-  };
+  }, [booking]);
+
+  // Références stables pour éviter le démontage/remontage de l'iframe Hyperswitch.
+  const handleCheckoutConfirmed = useCallback(() => {
+    void handleRefreshPayment(true);
+  }, [handleRefreshPayment]);
+
+  const handleCheckoutError = useCallback((message: string) => {
+    setError(message);
+  }, []);
 
   return (
     <div className="auth-page payment-page">
@@ -316,13 +331,25 @@ export function PaymentPage({ user }: PaymentPageProps) {
                   <p className={payment.status === 'succeeded' ? 'success-banner' : 'info-banner'}>
                     Statut du paiement : {payment.status}
                   </p>
-                  {!payment.checkoutUrl && payment.status !== 'failed' && (
+                  {payment.status === 'pending' && payment.clientSecret &&
+                    payment.publishableKey && payment.sdkUrl && (
+                    <HyperswitchCheckout
+                      publishableKey={payment.publishableKey}
+                      clientSecret={payment.clientSecret}
+                      sdkUrl={payment.sdkUrl}
+                      returnUrl={`${window.location.origin}${window.location.pathname}?bookingId=${encodeURIComponent(booking.id)}`}
+                      sandboxMode={payment.sandboxMode ?? true}
+                      onConfirmed={handleCheckoutConfirmed}
+                      onError={handleCheckoutError}
+                    />
+                  )}
+                  {payment.status === 'pending' && !payment.clientSecret && !payment.checkoutUrl && (
                     <p className="info-banner">
-                      Aucun checkout hébergé n’est disponible. Vérifie que le serveur utilise
-                      PAYMENTS_MODE=hyperswitch avec la configuration sandbox.
+                      Aucune session SDK ni checkout hébergé n’est disponible. Vérifie que le serveur
+                      utilise PAYMENTS_MODE=hyperswitch avec la configuration sandbox.
                     </p>
                   )}
-                  {payment.checkoutUrl && (
+                  {!payment.clientSecret && payment.checkoutUrl && (
                     isSafeCheckoutUrl(payment.checkoutUrl) ? (
                       <a
                         className="btn-primary payment-checkout-link"
@@ -341,7 +368,7 @@ export function PaymentPage({ user }: PaymentPageProps) {
                   <button
                     type="button"
                     className="btn-secondary payment-refresh-button"
-                    onClick={() => { void handleRefreshPayment(); }}
+                    onClick={() => { void handleRefreshPayment(true); }}
                     disabled={action !== null}
                   >
                     {action === 'refresh' ? 'Vérification…' : 'Rafraîchir le statut'}

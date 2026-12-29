@@ -27,6 +27,26 @@ jobs:
       - run: npm rebuild better-sqlite3
       - run: npm run build
 
+      # Sans base, /bookings refuse tout le monde : le scan authentifie a besoin de PostgreSQL.
+      - name: Demarrer PostgreSQL
+        run: |
+          APP_DB_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$APP_DB_PASSWORD"
+          docker run -d --name dast-db -p 127.0.0.1:5432:5432 \
+            -e POSTGRES_DB=cowork -e POSTGRES_USER=cowork_admin \
+            -e POSTGRES_PASSWORD="$(openssl rand -hex 24)" \
+            -e APP_DB_PASSWORD="$APP_DB_PASSWORD" \
+            -v "$PWD/db/init:/docker-entrypoint-initdb.d:ro" postgres:16-alpine
+          echo "DATABASE_URL=postgres://cowork_app:$APP_DB_PASSWORD@127.0.0.1:5432/cowork" >> "$GITHUB_ENV"
+          # On teste le compte applicatif : il n'existe qu'une fois l'initialisation finie.
+          for i in $(seq 1 60); do
+            if docker exec -e PGPASSWORD="$APP_DB_PASSWORD" dast-db \
+              psql -h 127.0.0.1 -U cowork_app -d cowork -c 'SELECT 1 FROM qr_scans LIMIT 1' > /dev/null 2>&1
+            then echo "Base prete"; exit 0; fi
+            sleep 1
+          done
+          echo "La base n'a pas demarre"; docker logs dast-db; exit 1
+
       - name: Demarrer l'API
         run: |
           export QR_SIGNING_KEY="$(openssl rand -hex 32)"
@@ -37,6 +57,7 @@ jobs:
           # [SÉCURITÉ : DAST] Le rate-limiter de login a son propre store ; on le relève aussi
           # pour éviter que ZAP obtienne des 429 après 5 tentatives et ne puisse pas tester.
           export LOGIN_RATE_LIMIT_MAX=1000
+          export AUTH_RATE_LIMIT_MAX=100000
           nohup node dist/server.js > api.log 2>&1 &
           for i in $(seq 1 30); do
             if curl -sf http://localhost:3000/health > /dev/null; then echo "API prete"; exit 0; fi
@@ -44,7 +65,10 @@ jobs:
           done
           echo "L'API n'a pas demarre"; cat api.log; exit 1
 
-      - name: Scan ZAP a partir d'openapi.yaml
+      - name: Connecter ZAP avec un compte de test jetable
+        run: bash dast/connexion-zap.sh http://localhost:3000 zap/auth.prop
+
+      - name: Scan ZAP authentifie a partir d'openapi.yaml
         run: |
           mkdir -p zap
           cp openapi.yaml dast/rules.tsv zap/
@@ -53,6 +77,7 @@ jobs:
             ghcr.io/zaproxy/zaproxy:2.17.0 zap-api-scan.py \
             -t /zap/wrk/openapi.yaml -f openapi \
             -c rules.tsv -I \
+            -z "-configfile /zap/wrk/auth.prop" \
             -r zap-report.html -J zap-report.json -w zap-report.md
 
       - name: Resume du scan dans la page du job

@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type RequestHandler, type Response } from "express";
 import { z } from "zod";
 import { AppError } from "../middleware/errors";
@@ -165,32 +165,9 @@ export function createBookingPaymentsRouter(options: {
     }));
   });
 
-  router.post("/:bookingId/payment/refund", requireAuth, csrfGuard, async (req, res) => {
-    const userId = currentUserId(req);
-    const { bookingId } = paymentParams.parse(req.params);
-    const payment = await options.payments.findForOwner(bookingId, userId);
-    if (!payment || !payment.providerRef) {
-      throw new AppError(404, "not_found", "Ressource introuvable");
-    }
-    if (payment.status !== "succeeded") {
-      throw new AppError(409, "payment_conflict", "Seul un paiement confirmé peut être remboursé");
-    }
-    if (!options.gateway.available) {
-      throw new AppError(503, "payments_disabled", "Le paiement n'est pas configuré");
-    }
-    const refund = await options.gateway.createRefund({
-      paymentId: payment.providerRef,
-      refundId: `ref_${randomUUID().replaceAll("-", "")}`,
-      amountCents: payment.amountCents,
-      reason: "requested_by_customer",
-    });
-    res.status(200).json({
-      refundId: refund.refundId,
-      paymentId: refund.paymentId,
-      status: refund.status,
-      amountCents: refund.amountCents,
-    });
-  });
+  // [SÉCURITÉ : route /payment/refund retirée pour la soutenance]
+  // Non utilisée par le front et non documentée dans openapi.yaml ; évite qu'un client
+  // remboursé conserve une réservation `paid` et puisse encore récupérer un QR code.
 
   return router;
 }

@@ -253,8 +253,8 @@ describe("paiements Hyperswitch (PostgreSQL/mémoire) et contrôles de sécurit�
     expect((await fixture.bookings.findById(fixture.booking.id))?.status).toBe("paid");
   });
 
-  // [TEST : revérification serveur & remboursement]
-  it("synchronise le statut via GET /payments/{id} puis autorise le remboursement", async () => {
+  // [TEST : revérification serveur & retrait de la route de remboursement]
+  it("synchronise le statut via GET /payments/{id} et n'expose plus /payment/refund", async () => {
     const fixture = await createFixture();
     await createPaymentRequest(fixture.app, fixture.booking.id, fixture.ownerId).send({});
     fixture.setRemoteStatus("succeeded");
@@ -266,8 +266,7 @@ describe("paiements Hyperswitch (PostgreSQL/mémoire) et contrôles de sécurit�
     expect(synced.body.status).toBe("succeeded");
 
     const refund = await csrfPost(fixture.app, `/bookings/${fixture.booking.id}/payment/refund`, fixture.ownerId).send({});
-    expect(refund.status).toBe(200);
-    expect(refund.body).toMatchObject({ status: "succeeded", amountCents: 2500 });
+    expect(refund.status).toBe(404);
   });
 
   // [TEST : fail-closed webhook]

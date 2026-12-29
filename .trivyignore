@@ -1,0 +1,5 @@
+# CVE-2026-126080 (activesupport) : present uniquement dans le dossier d'exemple Ruby
+# (Example/) livre a l'interieur du paquet npm react-native-qrcode-svg. Ce code n'est
+# ni installe, ni execute par l'application CoWork (ni web, ni mobile). Faux positif
+# de perimetre : fichier mobile/node_modules/react-native-qrcode-svg/Example/Gemfile.lock.
+CVE-2026-126080

@@ -1,0 +1,693 @@
+{
+  "genere_le": "2026-12-19T18:13:09.859Z",
+  "modele": "gemini-3.5-flash-lite",
+  "nb_alertes": 30,
+  "envoyees_a_gemini": 30,
+  "bloquees_secret": 0,
+  "par_verdict": {
+    "vrai_positif_probable": 18,
+    "faux_positif_probable": 10,
+    "incertain": 2
+  },
+  "a_revoir_par_un_humain": 24,
+  "reponses_invalides": 2,
+  "duree_secondes": 191.9,
+  "jetons": {
+    "entree": 20258,
+    "sortie": 4830,
+    "total": 25088
+  },
+  "resultats": [
+    {
+      "id": "semgrep oss:javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection:routes/login.ts:34",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection",
+      "severite_outil": "error",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "priorite": "critique",
+      "explication": "Le code utilise une requete SQL brute avec concatenation directe des entrees utilisateur provenant de req.body.email. Cela expose l'application a des vulnerabilites d'injection SQL car les donnees ne sont ni parametrees ni nettoyees. C'est un risque de securite critique qui permettrait a un attaquant de contourner l'authentification.",
+      "correctif": "Utiliser des requetes parametrees ou l'ORM Sequelize de maniere securisee avec des objets de requete au lieu de concatener des chaines de caracteres.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 785,
+        "sortie": 172,
+        "total": 957
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.injection.tainted-sql-string.tainted-sql-string:routes/login.ts:34",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.injection.tainted-sql-string.tainted-sql-string",
+      "severite_outil": "error",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "priorite": "critique",
+      "explication": "Le code concatene directement les entrees utilisateur provenant de req.body.email dans une requete SQL brute. C'est une vulnerabilite classique d'injection SQL qui permet a un attaquant de contourner l'authentification. Il ne s'agit pas d'un faux positif car les donnees ne sont pas sanitizees.",
+      "correctif": "Utilise des requetes parametrees ou l'ORM Sequelize avec des parametres nommes pour proteger la requete contre les injections SQL.",
+      "revue_humaine": false,
+      "raisons_revue": [],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 823,
+        "sortie": 161,
+        "total": 984
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection:routes/search.ts:23",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.sequelize.security.audit.sequelize-injection-express.express-sequelize-injection",
+      "severite_outil": "error",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "priorite": "critique",
+      "explication": "L'alerte indique l'utilisation d'une requete SQL brute avec Sequelize contenant une interpolation directe de variables issues des parametres de requete. Meme si une verification de longueur est effectuee, l'insertion directe de variables dans une chaine SQL expose l'application a des vulnerabilites d'injection SQL. Il est necessaire d'utiliser des requetes parametrees securisees.",
+      "correctif": "Remplacer la requete brute avec interpolation par une requete parametree en utilisant des remplacements nommes ou positionnels avec Sequelize, par exemple models.sequelize.query('SELECT * FROM Products WHERE name LIKE :criteria', { replacements: { criteria: `%${criteria}%` } }).",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 792,
+        "sortie": 206,
+        "total": 998
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.injection.tainted-sql-string.tainted-sql-string:routes/search.ts:23",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.injection.tainted-sql-string.tainted-sql-string",
+      "severite_outil": "error",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "priorite": "critique",
+      "explication": "Le code insere directement un parametre provenant de la requete HTTP dans une requete SQL brute. Meme si une limite de longueur est appliquee, cela reste vulnerable a une injection SQL. Un utilisateur malveillant pourrait manipuler ce parametre pour contourner la logique de la base de donnees.",
+      "correctif": "Utiliser des requêtes paramétrées avec Sequelize en passant les variables via les options de remplacement (ex: replacements) au lieu de faire de la concaténation de chaînes.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 830,
+        "sortie": 162,
+        "total": 992
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.lang.security.audit.code-string-concat.code-string-concat:routes/userProfile.ts:65",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.lang.security.audit.code-string-concat.code-string-concat",
+      "severite_outil": "error",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.95,
+      "priorite": "critique",
+      "explication": "L'utilisation de la fonction eval avec des donnees potentiellement controlees par l'utilisateur represente une vulnerabilite majeure d'execution de code arbitraire. Meme si le contexte semble provenir d'un exercice ou d'une application de demonstration, eval ne doit jamais etre utilise sur des entrees dynamiques. Cela permet a un attaquant d'executer du code malveillant sur le serveur.",
+      "correctif": "Supprimez l'appel a la fonction eval et traitez la chaine de caracteres de maniere securisee sans evaluation dynamique.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 692,
+        "sortie": 175,
+        "total": 867
+      }
+    },
+    {
+      "id": "codeql:js/clear-text-logging:src/server.ts:6",
+      "source": "04-codeql-cowork.sarif",
+      "outil": "codeql",
+      "regle": "Clear-text logging of sensitive information",
+      "severite_outil": "error",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.95,
+      "priorite": "basse",
+      "explication": "L'outil signale l'enregistrement de donnees sensibles, mais le code journalise uniquement le numero de port sur lequel le serveur demarre. Le numero de port reseau ne constitue pas une information confidentielle ou sensible. C'est un faux positif engendre par une regle trop prudente.",
+      "correctif": "Vous pouvez ignorer cette alerte ou configurer l'outil d'analyse pour exclure les proprietes de type port des journaux d'application.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "alerte grave declaree faux positif : decision humaine obligatoire"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 604,
+        "sortie": 157,
+        "total": 761
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret:lib/insecurity.ts:54",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret",
+      "severite_outil": "warning",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "priorite": "basse",
+      "explication": "L'alerte signale un secret en dur, mais le code utilise l'algorithme RS256 qui repose sur une cle privee RSA et non sur un secret partage. La variable 'privateKey' chargee ici provient probablement d'un fichier de cle securise ou d'une configuration externe. Il ne s'agit donc pas d'un secret clairement expose dans le code source.",
+      "correctif": "S'assurer que la variable 'privateKey' est bien chargee depuis une variable d'environnement ou un fichier de configuration externe et securise.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "alerte sur un secret declaree faux positif : decision humaine obligatoire"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 662,
+        "sortie": 174,
+        "total": 836
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-res-sendfile.express-res-sendfile:routes/fileServer.ts:32",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-res-sendfile.express-res-sendfile",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.85,
+      "priorite": "haute",
+      "explication": "L'utilisation de res.sendFile avec une variable non verifiee directement dans path.resolve presente un risque de path traversal si le parametre file contient des sequences de type point-point-slash. Meme si le contexte montre une verification d'extension, il est necessaire de s'assurer que le chemin final reste strictement dans le repertoire autorise. L'analyse indique un risque reel d'acces non autorise aux fichiers du systeme.",
+      "correctif": "Utilisez l'option root de res.sendFile pour limiter le repertoire racine, ou validez et normalisez le chemin avec path.normalize en verifiant qu'il commence bien par le chemin attendu avant l'envoi.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 699,
+        "sortie": 202,
+        "total": 901
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-res-sendfile.express-res-sendfile:routes/keyServer.ts:14",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-res-sendfile.express-res-sendfile",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "priorite": "haute",
+      "explication": "L'utilisation de res.sendFile avec un chemin partiellement compose de parametres utilisateur presente un risque de traversee de repertoire. Bien qu'une verification bloque la presence de barres obliques, elle peut s'averer insuffisante selon les systemes d'exploitation et les encodages. Il est recommande d'utiliser path.join et de verifier strictement que le chemin final reside bien dans le repertoire autorise.",
+      "correctif": "Utiliser path.normalize et s'assurer que le chemin absolu commence bien par le repertoire de base attendu avant de l'envoyer avec res.sendFile.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 719,
+        "sortie": 184,
+        "total": 903
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-res-sendfile.express-res-sendfile:routes/logfileServer.ts:14",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-res-sendfile.express-res-sendfile",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "priorite": "haute",
+      "explication": "Le code utilise un parametre utilisateur pour envoyer un fichier avec res.sendFile. Bien qu'une verification bloque la presence de barres obliques, cela reste fragile face a d'autres techniques de contournement de chemin comme les encodages ou les sequences de remontee. Une validation plus robuste basee sur une liste blanche ou une verification de chemin canonique est recommandee.",
+      "correctif": "Utiliser une verification stricte du chemin final avec path.join et path.resolve pour s'assurer qu'il reste bien dans le repertoire autorise.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 717,
+        "sortie": 173,
+        "total": 890
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-res-sendfile.express-res-sendfile:routes/quarantineServer.ts:14",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-res-sendfile.express-res-sendfile",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "priorite": "haute",
+      "explication": "Le code utilise directement un parametre utilisateur dans la fonction res.sendFile avec path.resolve. Meme si une verification bloque les slashes, les techniques de contournement comme les sequences de remontée de repertoire ou l'encodage peuvent parfois passer outre si la normalisation est insuffisante. Il est preferable d'utiliser une fonction de securisation dediee comme path.join combinee avec une verification stricte de la racine.",
+      "correctif": "Utiliser path.join pour concatener le repertoire de base et le nom de fichier, puis verifier que le chemin resolu commence bien par le repertoire autorise avec path.relative.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 725,
+        "sortie": 188,
+        "total": 913
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.possible-user-input-redirect.unknown-value-in-redirect:routes/redirect.ts:18",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.possible-user-input-redirect.unknown-value-in-redirect",
+      "severite_outil": "warning",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "priorite": "basse",
+      "explication": "L'analyse statique signale une redirection potentiellement basee sur l'entree utilisateur. Cependant, le code montre clairement qu'une fonction de securite verifie l'URL avant d'effectuer la redirection. Sauf si la fonction de verification est mal implementee, il s'agit d'un faux positif.",
+      "correctif": "S'assurer que la fonction isRedirectAllowed valide strictement les domaines autorises et empeche les redirections vers des sites externes malveillants.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 683,
+        "sortie": 160,
+        "total": 843
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-open-redirect.express-open-redirect:routes/redirect.ts:18",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-open-redirect.express-open-redirect",
+      "severite_outil": "warning",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "priorite": "basse",
+      "explication": "L'analyse statique a detecte une redirection basee sur une entree utilisateur, mais le contexte montre clairement qu'une fonction de securite verifie l'URL avant d'effectuer la redirection. Cette validation prealable empeche les redirections ouvertes vers des sites non autorises. Il s'agit donc d'un faux positif de l'outil.",
+      "correctif": "Aucun correctif n'est necessaire car la fonction de validation est deja en place. Assurez-vous simplement que la fonction de verification est robuste.",
+      "revue_humaine": false,
+      "raisons_revue": [],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 686,
+        "sortie": 168,
+        "total": 854
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag:routes/videoHandler.ts:71",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.lang.security.audit.unknown-value-with-script-tag.unknown-value-with-script-tag",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.85,
+      "priorite": "haute",
+      "explication": "La variable contenant des sous-titres est injectee directement dans une balise script HTML sans encodage prealable. Un utilisateur malveillant pourrait inserer du code execute par le navigateur de la victime. Cela represente une vulnerabilite de type XSS.",
+      "correctif": "Utilise une fonction d'echappement ou de sanitisation sur la variable avant de l'inserer dans le template HTML, ou utilise un moteur de template qui echappe automatiquement les donnees.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 786,
+        "sortie": 161,
+        "total": 947
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:271",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "priorite": "moyenne",
+      "explication": "L'utilisation de la fonction serveIndex active l'affichage du contenu des repertoires sur la route indiquee. Cela permet a n'importe quel utilisateur de lister les fichiers presents dans ce dossier, ce qui risque de reveler des informations sensibles. Il est recommande de desactiver cette fonctionnalite sauf si le dossier est strictement public.",
+      "correctif": "Supprimez le middleware serveIndex si le listing des fichiers n'est pas necessaire, ou protegez cette route par une authentification et une verification de role d'administrateur.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 776,
+        "sortie": 170,
+        "total": 946
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:292",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing",
+      "severite_outil": "warning",
+      "verdict": "incertain",
+      "confiance": 0,
+      "priorite": "moyenne",
+      "explication": "",
+      "correctif": "",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "reponse invalide ou absente"
+      ],
+      "reponse_valide": false,
+      "erreur": "erreur de l'API Gemini : 503 503 - \"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n    \\\"status\\\": \\\"UNAVAILABLE\\\"\\n  }\\n}\\n\"",
+      "jetons": null
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:296",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.85,
+      "priorite": "moyenne",
+      "explication": "Le middleware serveIndex est explicitement active pour le dossier .well-known, ce qui permet l'affichage de la liste des fichiers presents dans ce repertoire. Cela peut exposer des informations sensibles si des fichiers non destines au public y sont stockes. Il est preferable de desactiver cette fonctionnalite si l'indexation n'est pas strictement necessaire.",
+      "correctif": "Supprime ou desactive serveIndex si le listing des fichiers n'est pas requis, ou utilise uniquement express.static('.well-known') sans indexation.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 767,
+        "sortie": 171,
+        "total": 938
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:300",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "priorite": "haute",
+      "explication": "Le code active explicitement le listage des repertoires via le module serveIndex sur le chemin '/encryptionkeys'. Cela permet a un utilisateur de voir la liste de tous les fichiers presents dans ce dossier, ce qui expose potentiellement des donnees sensibles. Il est fortement recommande de desactiver cette fonctionnalite pour eviter toute fuite d'information.",
+      "correctif": "Supprimez l'utilisation de serveIndex pour le dossier 'encryptionkeys' ou restreignez l'acces a cette route aux administrateurs authentifies.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 746,
+        "sortie": 166,
+        "total": 912
+      }
+    },
+    {
+      "id": "semgrep oss:javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing:server.ts:304",
+      "source": "02-semgrep-juice-shop.sarif",
+      "outil": "semgrep oss",
+      "regle": "Semgrep Finding: javascript.express.security.audit.express-check-directory-listing.express-check-directory-listing",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.9,
+      "priorite": "moyenne",
+      "explication": "Le middleware serveIndex est active sur le dossier des logs, ce qui permet lister et de voir le contenu complet de ce repertoire depuis le navigateur. Cette exposition de fichiers internes peut reveler des informations sensibles sur l'application CoWork. Il est preferable de desactiver l'affichage des repertoires pour eviter toute fuite de donnees.",
+      "correctif": "Restreignez l'acces a cette route en ajoutant une verification d'authentification et de role administrateur avant le middleware serveIndex.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 731,
+        "sortie": 163,
+        "total": 894
+      }
+    },
+    {
+      "id": "eslint:security/detect-object-injection:ai/n8n/code/preparer.js:14",
+      "source": "03-eslint-cowork.sarif",
+      "outil": "eslint",
+      "regle": "Detects \"variable[key]\" as a left- or right-hand assignment operand.",
+      "severite_outil": "warning",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "priorite": "basse",
+      "explication": "L'analyseur statique signale un acces potentiellement dynamique a un objet, mais le code utilise simplement un index numerique pour acceder aux caracteres d'une chaine ou d'un tableau. Il s'agit d'une implementation classique d'algorithme de Luhn sans risque d'injection d'objet.",
+      "correctif": "Vous pouvez ignorer cette alerte ou utiliser une verification de type pour rassurer l'analyseur si necessaire.",
+      "revue_humaine": false,
+      "raisons_revue": [],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 646,
+        "sortie": 152,
+        "total": 798
+      }
+    },
+    {
+      "id": "eslint:security/detect-unsafe-regex:ai/n8n/code/preparer.js:42",
+      "source": "03-eslint-cowork.sarif",
+      "outil": "eslint",
+      "regle": "Detects potentially unsafe regular expressions, which may take a very long time to run, blocking the event loop.",
+      "severite_outil": "warning",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.85,
+      "priorite": "basse",
+      "explication": "L'expression reguliere utilisee detecte des numeros de carte bancaire avec des quantificateurs imbriques potentiellement lents, mais sa taille est tres limitee (12 a 18 repetitions). Il est donc peu probable qu'elle provoque un deni de service par backtracking catastrophique sur des chaines de longueur standard. Neanmoins, une revision manuelle est recommandee si des entrees gigantesques sont traitees.",
+      "correctif": "Remplacer l'expression reguliere par une version plus lineaire ou verifier la longueur maximale de la chaine d'entree avant le remplacement.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 752,
+        "sortie": 184,
+        "total": 936
+      }
+    },
+    {
+      "id": "eslint:security/detect-object-injection:ai/n8n/code/preparer.js:118",
+      "source": "03-eslint-cowork.sarif",
+      "outil": "eslint",
+      "regle": "Detects \"variable[key]\" as a left- or right-hand assignment operand.",
+      "severite_outil": "warning",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "priorite": "basse",
+      "explication": "L'utilisation de la notation par crochets avec la constante POIDS_SARIF est securisee car la cle 'niveau' provient de severites connues et controlees. L'analyseur statique signale un risque d'injection d'objet generique par exces de prudence sur l'acces aux dictionnaires.",
+      "correctif": "Conserver le code actuel ou utiliser une fonction de recuperation securisee si de nouvelles cles dynamiques non validees etaient ajoutees.",
+      "revue_humaine": false,
+      "raisons_revue": [],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 678,
+        "sortie": 156,
+        "total": 834
+      }
+    },
+    {
+      "id": "eslint:security/detect-non-literal-fs-filename:tests/ia-triage.test.ts:15",
+      "source": "03-eslint-cowork.sarif",
+      "outil": "eslint",
+      "regle": "Detects variable in filename argument of \"fs\" calls, which might allow an attacker to access anything on your system.",
+      "severite_outil": "warning",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "priorite": "moyenne",
+      "explication": "L'outil detecte l'utilisation d'une variable dynamique dans un appel de lecture de fichier avec le module fs. Comme le chemin combine une constante et un parametre de fonction, cela pourrait presenter un risque de manipulation si la valeur provient d'entrees utilisateur non filtrees. Etant dans un fichier de test, le risque reel est limite mais merite verification.",
+      "correctif": "Valider et nettoyer strictement le parametre \"fichier\" avec une liste blanche ou une fonction path.basename pour empecher toute traversee de repertoire.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 726,
+        "sortie": 169,
+        "total": 895
+      }
+    },
+    {
+      "id": "gitleaks:generic-api-key:tests/mobile-simulateur.test.ts:163",
+      "source": "05-gitleaks-cowork.sarif",
+      "outil": "gitleaks",
+      "regle": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",
+      "severite_outil": "warning",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.95,
+      "priorite": "basse",
+      "explication": "L'analyseur statique a detecte une cle API potentielle dans le code de test, mais l'extrait montre explicitement la valeur REDACTED. Il s'agit d'une chaine de caracteres fictive ou masquee utilisee pour les tests simules de l'API CoWork. Aucun secret reel n'est donc expose ici.",
+      "correctif": "Aucune modification n'est necessaire puisque la valeur est deja masquee dans le code source.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "alerte sur un secret declaree faux positif : decision humaine obligatoire"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 586,
+        "sortie": 156,
+        "total": 742
+      }
+    },
+    {
+      "id": "zap:100000:100000-1",
+      "source": "01-zap-cowork-avant-correction.json",
+      "outil": "zap",
+      "regle": "A Server Error response code was returned by the server",
+      "severite_outil": "Low (High)",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "priorite": "moyenne",
+      "explication": "L'application renvoie un code d'erreur 500 face a des entrees inattendues ou des tests de fuzzing. Cela indique que les erreurs internes ne sont pas toujours capturees proprement par le serveur Express. Il est recommande d'ameliorer la gestion globale des erreurs pour eviter ces plantages.",
+      "correctif": "Ajouter un middleware de gestion globale des erreurs dans Express pour intercepter les exceptions non gerees et renvoyer une reponse propre comme un code 400 ou 500 standardise.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 721,
+        "sortie": 171,
+        "total": 892
+      }
+    },
+    {
+      "id": "zap:90022:90022-1",
+      "source": "01-zap-cowork-avant-correction.json",
+      "outil": "zap",
+      "regle": "Application Error Disclosure",
+      "severite_outil": "Low (Medium)",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.8,
+      "priorite": "moyenne",
+      "explication": "L'application renvoie une erreur 500 sur la route de webhook des paiements, ce qui peut potentiellement exposer des traces de pile ou des details techniques internes. Ce type d'information aide un attaquant a mieux comprendre la structure interne de l'application Node.js. Il est recommande de masquer les messages d'erreur detailles en production.",
+      "correctif": "Ajouter un middleware de gestion globale des erreurs Express pour renvoyer un message generique (ex: Une erreur est survenue) au client tout en journalisant l'erreur cote serveur.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 671,
+        "sortie": 177,
+        "total": 848
+      }
+    },
+    {
+      "id": "zap:100000:100000-2",
+      "source": "01-zap-cowork-avant-correction.json",
+      "outil": "zap",
+      "regle": "A Client Error response code was returned by the server",
+      "severite_outil": "Informational (High)",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "priorite": "info",
+      "explication": "Il s'agit d'une alerte informative de ZAP signalant simplement des reponses d'erreur HTTP 400 ou 404. Ces codes de statut sont souvent generes intentionnellement lors des tests de fuzzing pour des routes inexistantes ou des requetes mal formees, et ne constituent pas une vulnerabilite en soi.",
+      "correctif": "Aucun correctif n'est necessaire si les routes non trouvees retournent correctement un code 404 et si les requetes invalides retournent un code 400. Verifiez simplement que les messages d'erreur ne revelent pas d'informations sensibles.",
+      "revue_humaine": false,
+      "raisons_revue": [],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 695,
+        "sortie": 192,
+        "total": 887
+      }
+    },
+    {
+      "id": "zap:10111:10111-1",
+      "source": "01-zap-cowork-avant-correction.json",
+      "outil": "zap",
+      "regle": "Authentication Request Identified",
+      "severite_outil": "Informational (High)",
+      "verdict": "incertain",
+      "confiance": 0,
+      "priorite": "moyenne",
+      "explication": "",
+      "correctif": "",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "reponse invalide ou absente"
+      ],
+      "reponse_valide": false,
+      "erreur": "erreur de l'API Gemini : 503 503 - \"{\\n  \\\"error\\\": {\\n    \\\"code\\\": 503,\\n    \\\"message\\\": \\\"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\\\",\\n    \\\"status\\\": \\\"UNAVAILABLE\\\"\\n  }\\n}\\n\"",
+      "jetons": null
+    },
+    {
+      "id": "zap:10049:10049-1",
+      "source": "01-zap-cowork-avant-correction.json",
+      "outil": "zap",
+      "regle": "Non-Storable Content",
+      "severite_outil": "Informational (Medium)",
+      "verdict": "faux_positif_probable",
+      "confiance": 0.9,
+      "priorite": "info",
+      "explication": "L'alerte signale simplement que la reponse d'une route de paiement n'est pas mise en cache par les proxies. Pour un webhook de paiement, l'absence de mise en cache est un comportement souhaite et securitaire, et non une vulnerabilite. Il n'y a donc pas de risque reel pour l'application CoWork.",
+      "correctif": "Aucun correctif n'est necessaire car il s'agit d'une information technique normale pour une route de webhook.",
+      "revue_humaine": false,
+      "raisons_revue": [],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 701,
+        "sortie": 160,
+        "total": 861
+      }
+    },
+    {
+      "id": "zap:10049:10049-2",
+      "source": "01-zap-cowork-avant-correction.json",
+      "outil": "zap",
+      "regle": "Storable and Cacheable Content",
+      "severite_outil": "Informational (Medium)",
+      "verdict": "vrai_positif_probable",
+      "confiance": 0.85,
+      "priorite": "moyenne",
+      "explication": "L'analyse signale que les routes GET retournant des donnees de reservation ou de disponibilite ne possedent pas d'en-tetes empechant leur mise en cache. Cela presente un risque de fuite d'informations personnelles si les reponses transitent par un proxy ou un cache partage. L'application CoWork manipulant des donnees de reservation, il est important de controler ce comportement.",
+      "correctif": "Ajoutez un middleware ou definissez explicitement les en-tetes de reponse appropries tels que 'Cache-Control: no-store, no-cache, must-revalidate, private' sur les routes sensibles retournant des informations utilisateurs.",
+      "revue_humaine": true,
+      "raisons_revue": [
+        "demandee par le modele"
+      ],
+      "reponse_valide": true,
+      "erreur": null,
+      "jetons": {
+        "entree": 859,
+        "sortie": 200,
+        "total": 1059
+      }
+    }
+  ],
+  "bloquees": []
+}

@@ -1,0 +1,8 @@
+name: "CoWork CodeQL config"
+
+# Exclut uniquement le fichier de test Semgrep qui contient des patterns
+# volontairement vulnerables (cas de test pour les regles no-exec-with-user-input).
+# Ce fichier n'est pas du code applicatif et ne doit pas etre deploye.
+# Tous les autres fichiers TypeScript/JavaScript restent analyses normalement.
+paths-ignore:
+  - rules/no-exec-with-user-input.ts

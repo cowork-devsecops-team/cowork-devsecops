@@ -45,11 +45,22 @@ ALTER TABLE bookings ADD CONSTRAINT no_double_booking
 CREATE TABLE payments (
   id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   booking_id      UUID NOT NULL REFERENCES bookings(id),
-  provider_ref    TEXT NOT NULL,                      -- référence sandbox, pas de carte
+  provider_ref    TEXT UNIQUE,                        -- null avant la création de la session Hyperswitch
   idempotency_key TEXT NOT NULL UNIQUE,               -- rejeu = un seul paiement
   amount_cents    INT  NOT NULL CHECK (amount_cents >= 0),
-  status          TEXT NOT NULL CHECK (status IN ('succeeded', 'failed')),
-  created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+  currency        CHAR(3) NOT NULL DEFAULT 'MAD',
+  status          TEXT NOT NULL CHECK (status IN ('pending', 'succeeded', 'failed')),
+  checkout_url    TEXT,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX payments_one_pending_per_booking
+  ON payments(booking_id) WHERE status = 'pending';
+
+CREATE TABLE payment_webhook_events (
+  event_id    TEXT PRIMARY KEY,
+  payment_id  UUID NOT NULL REFERENCES payments(id),
+  received_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE refresh_tokens (

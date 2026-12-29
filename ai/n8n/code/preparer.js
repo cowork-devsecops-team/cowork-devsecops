@@ -166,7 +166,10 @@ const SCHEMA = {
 
 function requete(alerte) {
   const visible = { ...alerte };
-  delete visible.poids; // le poids sert seulement au tri
+  delete visible.poids;
+  delete visible.id;
+  delete visible.source;
+  delete visible.regle_id;
   return {
     systemInstruction: { parts: [{ text: CONSIGNES }] },
     contents: [{ role: "user", parts: [{ text: `<alerte>\n${JSON.stringify(visible, null, 2)}\n</alerte>` }] }],
